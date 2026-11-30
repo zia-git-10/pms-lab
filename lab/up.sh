@@ -68,6 +68,13 @@ for _ in $(seq 1 90); do
 done
 docker logs "$NAME" 2>&1 | grep -q "QloApps is up" || { log "container did not come up"; docker logs "$NAME" | tail -30; exit 1; }
 
+# After an unclean stop (VM recycled), a stale apache2.pid makes the image's
+# entrypoint believe Apache is running when it is not. Detect and restart it.
+if ! docker exec "$NAME" pgrep -x apache2 >/dev/null; then
+  log "apache not running (stale pid file?), restarting it"
+  docker exec "$NAME" bash -c 'rm -f /var/run/apache2/apache2.pid; service apache2 start' >/dev/null
+fi
+
 dx() { docker exec -u qloapps -w "$DOCROOT" "$@"; }
 
 # --- install (CLI) ---------------------------------------------------------------

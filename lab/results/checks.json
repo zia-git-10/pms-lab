@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30T16:02:47+05:30",
+  "generated": "2026-11-30T16:51:36+05:30",
   "results": [
     {
       "id": "1",
@@ -12,9 +12,9 @@
             "matches": 1,
             "price": 9500.0,
             "expected": 9500,
-            "tax_group": 3,
+            "tax_group": 5,
             "max_guests": 2,
-            "ms": 42.1,
+            "ms": 65.8,
             "ok": true
           },
           {
@@ -22,9 +22,9 @@
             "matches": 1,
             "price": 12500.0,
             "expected": 12500,
-            "tax_group": 3,
+            "tax_group": 5,
             "max_guests": 3,
-            "ms": 36.3,
+            "ms": 45.7,
             "ok": true
           },
           {
@@ -32,9 +32,9 @@
             "matches": 1,
             "price": 16500.0,
             "expected": 16500,
-            "tax_group": 3,
+            "tax_group": 5,
             "max_guests": 3,
-            "ms": 38.0,
+            "ms": 49.9,
             "ok": true
           },
           {
@@ -42,9 +42,9 @@
             "matches": 1,
             "price": 24000.0,
             "expected": 24000,
-            "tax_group": 3,
+            "tax_group": 5,
             "max_guests": 3,
-            "ms": 44.6,
+            "ms": 41.7,
             "ok": true
           },
           {
@@ -52,9 +52,9 @@
             "matches": 1,
             "price": 38000.0,
             "expected": 38000,
-            "tax_group": 3,
+            "tax_group": 5,
             "max_guests": 4,
-            "ms": 44.2,
+            "ms": 49.6,
             "ok": true
           },
           {
@@ -62,9 +62,9 @@
             "matches": 1,
             "price": 125000.0,
             "expected": 125000,
-            "tax_group": 3,
+            "tax_group": 5,
             "max_guests": 4,
-            "ms": 50.8,
+            "ms": 58.4,
             "ok": true
           }
         ],
@@ -76,20 +76,20 @@
         ]
       },
       "calls": [
-        "GET room_types 200 46.0ms",
-        "GET hotel_room_types 200 42.1ms",
-        "GET room_types 200 40.4ms",
-        "GET hotel_room_types 200 36.3ms",
-        "GET room_types 200 34.4ms",
-        "GET hotel_room_types 200 38.0ms",
-        "GET room_types 200 43.1ms",
-        "GET hotel_room_types 200 44.6ms",
-        "GET room_types 200 47.1ms",
-        "GET hotel_room_types 200 44.2ms",
-        "GET room_types 200 61.6ms",
-        "GET hotel_room_types 200 50.8ms",
-        "GET room_types 200 58.8ms",
-        "GET room_types 200 42.9ms"
+        "GET room_types 200 59.8ms",
+        "GET hotel_room_types 200 65.8ms",
+        "GET room_types 200 54.5ms",
+        "GET hotel_room_types 200 45.7ms",
+        "GET room_types 200 51.4ms",
+        "GET hotel_room_types 200 49.9ms",
+        "GET room_types 200 44.4ms",
+        "GET hotel_room_types 200 41.7ms",
+        "GET room_types 200 41.0ms",
+        "GET hotel_room_types 200 49.6ms",
+        "GET room_types 200 50.6ms",
+        "GET hotel_room_types 200 58.4ms",
+        "GET room_types 200 43.3ms",
+        "GET room_types 200 42.2ms"
       ]
     },
     {
@@ -97,7 +97,7 @@
       "name": "Availability for 10-12 Dec 2026 (all room types)",
       "status": "PASS",
       "evidence": {
-        "ms": 98.0,
+        "ms": 92.1,
         "totals": {
           "total_rooms": 14,
           "total_available_rooms": 13,
@@ -169,7 +169,7 @@
         }
       },
       "calls": [
-        "POST hotel_ari 200 98.0ms"
+        "POST hotel_ari 200 92.1ms"
       ]
     },
     {
@@ -177,7 +177,7 @@
       "name": "Deluxe shows sold out on 24 Dec 2026",
       "status": "PASS",
       "evidence": {
-        "ms": 61.9,
+        "ms": 63.5,
         "totals": {
           "total_rooms": 3,
           "total_available_rooms": 0,
@@ -197,7 +197,7 @@
         }
       },
       "calls": [
-        "POST hotel_ari 200 61.9ms"
+        "POST hotel_ari 200 63.5ms"
       ]
     },
     {
@@ -303,14 +303,14 @@
         "note": "room_types.price is tax-exclusive; tax-inclusive price is only exposed by hotel_ari and booking totals"
       },
       "calls": [
-        "POST hotel_ari 200 98.2ms",
-        "GET bookings/1 200 61.5ms",
-        "GET bookings/2 200 72.1ms",
-        "GET bookings/3 200 71.0ms",
-        "GET bookings/4 200 55.2ms",
-        "GET bookings/5 200 62.2ms",
-        "GET bookings/6 200 65.4ms",
-        "GET bookings/7 200 51.6ms"
+        "POST hotel_ari 200 111.7ms",
+        "GET bookings/1 200 68.3ms",
+        "GET bookings/2 200 77.0ms",
+        "GET bookings/3 200 74.6ms",
+        "GET bookings/4 200 61.9ms",
+        "GET bookings/5 200 49.5ms",
+        "GET bookings/6 200 63.1ms",
+        "GET bookings/7 200 57.8ms"
       ]
     },
     {
@@ -320,7 +320,7 @@
       "evidence": {
         "by_id": {
           "id": 1,
-          "ms": 56.5,
+          "ms": 65.5,
           "customer": "guest1@example.com",
           "room_types": [
             [
@@ -335,26 +335,18 @@
             1,
             3,
             5,
-            7,
-            9,
-            10,
-            12,
-            13
+            7
           ],
-          "ms": 145.4
+          "ms": 124.3
         },
         "by_email_filter[customer]": {
           "ids": [
             1,
             3,
             5,
-            7,
-            9,
-            10,
-            12,
-            13
+            7
           ],
-          "ms": 47.0
+          "ms": 63.5
         },
         "by_lastname_filter[customer]=Guest One": [],
         "by_order_reference": [
@@ -377,13 +369,13 @@
         ]
       },
       "calls": [
-        "GET bookings/1 200 56.5ms",
-        "GET bookings 200 145.4ms",
-        "GET bookings 200 47.0ms",
-        "GET bookings 200 52.6ms",
-        "GET orders/1 200 53.1ms",
-        "GET bookings 200 59.4ms",
-        "GET customers 200 43.8ms"
+        "GET bookings/1 200 65.5ms",
+        "GET bookings 200 124.3ms",
+        "GET bookings 200 63.5ms",
+        "GET bookings 200 57.9ms",
+        "GET orders/1 200 43.6ms",
+        "GET bookings 200 49.4ms",
+        "GET customers 200 38.4ms"
       ]
     },
     {
@@ -392,76 +384,76 @@
       "status": "PASS",
       "evidence": {
         "shop_timezone": "Asia/Kolkata",
-        "now_Asia/Kolkata": "2026-11-30 16:02:40",
+        "now_Asia/Kolkata": "2026-11-30 16:51:30",
         "rows": [
           {
             "booking": "A",
-            "booking_date": "2026-11-30 16:01:45",
-            "order.date_add": "2026-11-30 16:01:45",
-            "age_hours": 0.02,
+            "booking_date": "2026-11-30 16:51:25",
+            "order.date_add": "2026-11-30 16:51:25",
+            "age_hours": 0.0,
             "within_25h": true
           },
           {
             "booking": "B",
-            "booking_date": "2026-11-30 16:01:45",
-            "order.date_add": "2026-11-30 16:01:45",
-            "age_hours": 0.02,
+            "booking_date": "2026-11-30 16:51:25",
+            "order.date_add": "2026-11-30 16:51:25",
+            "age_hours": 0.0,
             "within_25h": true
           },
           {
             "booking": "C",
-            "booking_date": "2026-11-30 16:01:46",
-            "order.date_add": "2026-11-30 16:01:46",
-            "age_hours": 0.02,
+            "booking_date": "2026-11-30 16:51:26",
+            "order.date_add": "2026-11-30 16:51:26",
+            "age_hours": 0.0,
             "within_25h": true
           },
           {
             "booking": "D",
-            "booking_date": "2026-11-30 16:01:46",
-            "order.date_add": "2026-11-30 16:01:46",
-            "age_hours": 0.02,
+            "booking_date": "2026-11-30 16:51:26",
+            "order.date_add": "2026-11-30 16:51:26",
+            "age_hours": 0.0,
             "within_25h": true
           },
           {
             "booking": "E",
-            "booking_date": "2026-11-30 16:01:46",
-            "order.date_add": "2026-11-30 16:01:46",
-            "age_hours": 0.02,
+            "booking_date": "2026-11-30 16:51:26",
+            "order.date_add": "2026-11-30 16:51:26",
+            "age_hours": 0.0,
             "within_25h": true
           },
           {
             "booking": "F",
-            "booking_date": "2026-11-30 16:01:47",
-            "order.date_add": "2026-11-30 16:01:47",
-            "age_hours": 0.01,
+            "booking_date": "2026-11-30 16:51:27",
+            "order.date_add": "2026-11-30 16:51:27",
+            "age_hours": 0.0,
             "within_25h": true
           },
           {
             "booking": "G",
-            "booking_date": "2026-11-30 16:01:47",
-            "order.date_add": "2026-11-30 16:01:47",
-            "age_hours": 0.01,
+            "booking_date": "2026-11-30 16:51:27",
+            "order.date_add": "2026-11-30 16:51:27",
+            "age_hours": 0.0,
             "within_25h": true
           }
         ],
         "note": "booking_date has no UTC offset; it is local time of PS_TIMEZONE. Kelly must apply the timezone itself."
       },
       "calls": [
-        "GET configurations 200 60.1ms",
-        "GET bookings/1 200 70.8ms",
-        "GET orders/1 200 56.5ms",
-        "GET bookings/2 200 60.7ms",
-        "GET orders/2 200 50.4ms",
-        "GET bookings/3 200 78.9ms",
-        "GET orders/3 200 60.8ms",
-        "GET bookings/4 200 67.2ms",
-        "GET orders/4 200 58.0ms",
-        "GET bookings/5 200 73.2ms",
-        "GET orders/5 200 62.6ms",
-        "GET bookings/6 200 73.2ms",
-        "GET orders/6 200 57.0ms",
-        "GET bookings/7 200 89.9ms",
-        "GET orders/7 200 56.3ms"
+        "GET configurations 200 38.6ms",
+        "GET bookings/1 200 66.8ms",
+        "GET orders/1 200 49.0ms",
+        "GET bookings/2 200 47.3ms",
+        "GET orders/2 200 47.2ms",
+        "GET bookings/3 200 54.2ms",
+        "GET orders/3 200 43.1ms",
+        "GET bookings/4 200 58.7ms",
+        "GET orders/4 200 43.7ms",
+        "GET bookings/5 200 64.9ms",
+        "GET orders/5 200 55.2ms",
+        "GET bookings/6 200 70.2ms",
+        "GET orders/6 200 46.8ms",
+        "GET bookings/7 200 62.4ms",
+        "GET orders/7 200 47.2ms"
       ]
     },
     {
@@ -470,15 +462,15 @@
       "status": "PASS",
       "evidence": {
         "created": {
-          "id": 14,
+          "id": 8,
           "dates": [
             "2027-01-04",
             "2027-01-05"
           ],
           "net": 125000,
-          "ms": 186.1
+          "ms": 181.9
         },
-        "put_ms": 170.0,
+        "put_ms": 149.8,
         "after_put": {
           "room_types": [
             [
@@ -501,11 +493,11 @@
         "how": "PUT /bookings/{id} with the same room type and new checkin/checkout: the old room line is removed and a new one added"
       },
       "calls": [
-        "POST hotel_ari 200 76.9ms",
-        "POST bookings 200 186.1ms",
-        "PUT bookings/14 200 170.0ms",
-        "POST hotel_ari 200 78.2ms",
-        "POST hotel_ari 200 68.4ms"
+        "POST hotel_ari 200 64.4ms",
+        "POST bookings 200 181.9ms",
+        "PUT bookings/8 200 149.8ms",
+        "POST hotel_ari 200 58.3ms",
+        "POST hotel_ari 200 60.5ms"
       ]
     },
     {
@@ -513,7 +505,7 @@
       "name": "API can cancel a booking",
       "status": "PARTIAL",
       "evidence": {
-        "put_booking_status_3_ms": 91.8,
+        "put_booking_status_3_ms": 83.3,
         "order_current_state": 4,
         "order_state_is_Canceled": true,
         "bookings_list_booking_status": "5",
@@ -522,7 +514,7 @@
           "available": 0,
           "booked": 1
         },
-        "workaround_put_room_bookings_ms": 70.0,
+        "workaround_put_room_bookings_ms": 57.4,
         "ari_after_room_line_cancel": {
           "available": 1,
           "booked": 0
@@ -530,13 +522,13 @@
         "verdict": "Order is cancelled but the room stays blocked until the room line is also set to status 5 via PUT /room_bookings/{id}. Two calls needed; no refund record is created."
       },
       "calls": [
-        "PUT bookings/14 200 91.8ms",
-        "GET orders/14 200 62.2ms",
-        "GET bookings 200 68.5ms",
-        "POST hotel_ari 200 56.5ms",
-        "GET room_bookings 200 48.6ms",
-        "PUT room_bookings/20 200 70.0ms",
-        "POST hotel_ari 200 66.5ms"
+        "PUT bookings/8 200 83.3ms",
+        "GET orders/8 200 56.6ms",
+        "GET bookings 200 61.0ms",
+        "POST hotel_ari 200 78.6ms",
+        "GET room_bookings 200 38.2ms",
+        "PUT room_bookings/12 200 57.4ms",
+        "POST hotel_ari 200 54.4ms"
       ]
     },
     {
@@ -544,17 +536,14 @@
       "name": "Refund rules: read / set via API",
       "status": "PARTIAL",
       "evidence": {
-        "existing_rules": [
-          {
-            "id": 1,
-            "name": "Kelly lab: free cancellation up to 2 days before",
-            "days": "2",
-            "payment_type": 2,
-            "deduction_full_pay": "0.000000"
-          }
-        ],
+        "existing_rules": [],
+        "created_rule": {
+          "id": "1",
+          "ms": 60.4
+        },
         "rule_id": 1,
-        "hotel_active_refund_before": 1,
+        "hotel_active_refund_before": 0,
+        "put_hotel": "HTTP 200 in 157.0ms",
         "hotel_active_refund_after": 1,
         "hotel_refund_rules_after": [
           1
@@ -567,17 +556,36 @@
         "note": "Rules are only 'days before check-in' + fixed/percentage deduction. No API endpoint to create a refund request or compute the refund for a booking; no hour-level (25h after booking) rule type."
       },
       "calls": [
-        "GET hotel_refund_rules 200 44.0ms",
-        "GET hotels/2 200 43.9ms",
-        "GET hotels/2 200 56.3ms",
-        "GET  200 51.1ms"
+        "GET hotel_refund_rules 200 46.3ms",
+        "GET languages 200 47.2ms",
+        "POST hotel_refund_rules 201 60.4ms",
+        "GET hotels/2 200 64.8ms",
+        "GET languages 200 44.0ms",
+        "PUT hotels/2 200 157.0ms",
+        "GET hotels/2 200 60.8ms",
+        "GET  200 43.9ms"
       ]
     },
     {
       "id": "8a",
-      "name": "Invoice of seeded booking F (India-pack tax group): hotel GSTIN and split GST",
-      "status": "FAIL",
+      "name": "Invoice shows CGST + SGST split (seeded booking F, Grandview room type tax group)",
+      "status": "PASS",
       "evidence": {
+        "room_type_tax_group": {
+          "id": 5,
+          "name": "GST 18% (CGST 9% + SGST 9%)"
+        },
+        "tax_rules": [
+          {
+            "tax": "CGST 9%",
+            "behavior": 1
+          },
+          {
+            "tax": "SGST 9%",
+            "behavior": 1
+          }
+        ],
+        "PS_INVOICE_TAXES_BREAKDOWN": "1",
         "order_invoices_api": [
           {
             "id": 1,
@@ -587,101 +595,79 @@
             "shop_address": "Grandview Test<br />12 Residency Road, Ashok Nagar<br />560025 Bengaluru<br />India<br />08000000000"
           }
         ],
-        "pdf_tax_lines": [
-          "18% \u20b9 38,000.00 02 Adults",
-          "Rooms GST 18% 18.000 % \u20b9 13,680.00"
+        "pdf_tax_details_section": [
+          "Taxable category Tax Name Tax Rate Total Tax",
+          "Rooms CGST 9% 9.000 % \u20b9 6,840.00",
+          "SGST 9% 9.000 % \u20b9 6,840.00",
+          "Payment Method Order from API \u20b9 89,680.00  Total Rooms Cost (tax excl.) \u20b9 76,000.00"
         ],
-        "pdf_footer": [
-          "Grandview Test - 12 Residency Road, Ashok Nagar - 560025 Bengaluru - India",
-          "Tel: 08000000000 GSTIN: 29AAACG1234A1Z5"
+        "pdf_rate_column": [
+          "9%, 9% \u20b9 38,000.00 02 Adults"
         ],
-        "gstin_found": true,
-        "cgst_sgst_found": false,
+        "cgst_sgst_found": true,
+        "amounts_ok": true,
         "pdf_saved": "lab/results/invoice_order_6.pdf",
         "note": "Invoice PDFs are not exposed by the webservice; rendered inside the container with lab/php/invoice_pdf.php"
       },
       "calls": [
-        "GET order_invoices 200 49.4ms"
+        "GET room_types/15 200 49.4ms",
+        "GET tax_rule_groups/5 200 36.7ms",
+        "GET tax_rules 200 58.0ms",
+        "GET taxes/5 200 60.0ms",
+        "GET taxes/6 200 60.2ms",
+        "GET configurations 200 59.1ms",
+        "GET order_invoices 200 58.8ms"
       ]
     },
     {
       "id": "8b",
-      "name": "Invoice workaround: GSTIN text + CGST/SGST tax group (configured via API)",
-      "status": "PASS",
+      "name": "Invoice shows the hotel GSTIN",
+      "status": "PARTIAL",
       "evidence": {
+        "hotel_has_gstin_field": true,
+        "gstin_before_config": false,
         "PS_SHOP_DETAILS_set_via_api": "GSTIN: 29AAACG1234A1Z5",
-        "PS_INVOICE_TAXES_BREAKDOWN_set_via_api": 1,
-        "split_tax_group_id": 5,
-        "per_room_tax_override": "HTTP 500: {\"errors\":[{\"code\":3,\"message\":\"[PHP Warning #2] Undefined array key 5 (\\/home\\/qloapps\\/www\\/QloApps\\/classes\\/webservice\\/WebserviceSpecificManagementBookings.php, line 1105)\"},{\"code\":3,\"message\":\"[PHP Warning #2] Trying to access array offset on null (\\/ho",
-        "per_room_tax_override_order": {
-          "id": 15,
-          "saved_anyway": true,
+        "pdf_footer": [
+          "Tel: 08000000000 GSTIN: 29AAACG1234A1Z5"
+        ],
+        "gstin_after_config": true,
+        "note": "No structured GSTIN field on hotel or shop; free text in the footer is the only option (shop-wide, not per hotel)"
+      },
+      "calls": [
+        "GET hotels/2 200 45.4ms",
+        "GET configurations 200 44.4ms",
+        "POST configurations 201 42.6ms"
+      ]
+    },
+    {
+      "id": "8c",
+      "name": "Per-room tax override in POST /bookings (id_tax_rules_group)",
+      "status": "FAIL",
+      "evidence": {
+        "response": "HTTP 500: {\"errors\":[{\"code\":3,\"message\":\"[PHP Warning #2] Undefined array key 3 (\\/home\\/qloapps\\/www\\/QloApps\\/classes\\/webservice\\/WebserviceSpecificManagementBookings.php, line 1105)\"},{\"code\":3,\"message\":\"[PHP Warning #2] Trying to access array offset on null (\\/ho",
+        "order_saved_anyway": {
+          "id": 9,
           "price_details": {
             "total_paid": 0,
             "total_price_without_tax": 125000,
             "total_tax": 22500
           }
-        },
-        "tax_probe_room_type": 17,
-        "probe_order": 16,
-        "probe_totals": {
-          "total_paid": 11800,
-          "total_price_without_tax": 10000,
-          "total_tax": 1800
-        },
-        "pdf_tax_details_section": [
-          "Taxable category Tax Name Tax Rate Total Tax",
-          "Rooms CGST 9% 9.000 % \u20b9 900.00",
-          "SGST 9% 9.000 % \u20b9 900.00",
-          "Payment Method Order from API \u20b9 11,800.00  Total Rooms Cost (tax excl.) \u20b9 10,000.00"
-        ],
-        "pdf_rate_column": [
-          "9%, 9% \u20b9 10,000.00 02 Adults"
-        ],
-        "pdf_footer": [
-          "Tel: 08000000000 GSTIN: 29AAACG1234A1Z5"
-        ],
-        "gstin_found": true,
-        "cgst_sgst_found": true
+        }
       },
       "calls": [
-        "GET configurations 200 63.8ms",
-        "GET configurations 200 57.3ms",
-        "GET languages 200 58.2ms",
-        "GET taxes 200 58.8ms",
-        "GET tax_rule_groups 200 53.6ms",
-        "POST hotel_ari 200 53.3ms",
-        "POST bookings 500 220.9ms",
-        "GET bookings 200 70.0ms",
-        "GET orders/9 200 39.4ms",
-        "GET orders/12 200 46.5ms",
-        "GET orders/15 200 45.0ms",
-        "GET bookings/15 200 74.8ms",
-        "GET room_types 200 42.4ms",
-        "POST bookings 200 209.9ms",
-        "GET bookings 200 149.2ms",
-        "GET orders/8 200 39.5ms",
-        "GET room_bookings 200 49.3ms",
-        "GET orders/9 200 47.5ms",
-        "GET room_bookings 200 40.9ms",
-        "GET orders/10 200 46.1ms",
-        "GET room_bookings 200 36.9ms",
-        "GET orders/11 200 47.3ms",
-        "GET room_bookings 200 57.8ms",
-        "GET orders/12 200 55.7ms",
-        "GET room_bookings 200 55.9ms",
-        "GET orders/13 200 53.5ms",
-        "GET room_bookings 200 50.6ms",
-        "GET orders/14 200 49.5ms",
-        "GET room_bookings 200 58.9ms",
-        "GET orders/15 200 45.8ms",
-        "PUT bookings/15 200 78.9ms",
-        "GET room_bookings 200 61.2ms",
-        "PUT room_bookings/21 200 59.8ms",
-        "GET orders/16 200 47.3ms",
-        "PUT bookings/16 200 99.3ms",
-        "GET room_bookings 200 59.1ms",
-        "PUT room_bookings/22 200 62.7ms"
+        "GET tax_rule_groups 200 47.8ms",
+        "POST hotel_ari 200 56.0ms",
+        "POST bookings 500 217.5ms",
+        "GET bookings 200 81.9ms",
+        "GET orders/9 200 42.8ms",
+        "GET bookings/9 200 54.0ms",
+        "GET bookings 200 111.8ms",
+        "GET orders/8 200 62.1ms",
+        "GET room_bookings 200 73.6ms",
+        "GET orders/9 200 53.4ms",
+        "PUT bookings/9 200 114.5ms",
+        "GET room_bookings 200 62.1ms",
+        "PUT room_bookings/13 200 70.4ms"
       ]
     },
     {
@@ -694,49 +680,49 @@
             "GET": "room_types",
             "content_type": "application/json",
             "parses": true,
-            "ms": 60.4
+            "ms": 65.8
           },
           {
             "GET": "hotels",
             "content_type": "application/json",
             "parses": true,
-            "ms": 54.8
+            "ms": 46.2
           },
           {
             "GET": "hotel_rooms",
             "content_type": "application/json",
             "parses": true,
-            "ms": 37.2
+            "ms": 46.1
           },
           {
             "GET": "bookings",
             "content_type": "application/json",
             "parses": true,
-            "ms": 92.6
+            "ms": 96.8
           },
           {
             "GET": "customers",
             "content_type": "application/json",
             "parses": true,
-            "ms": 58.4
+            "ms": 52.1
           },
           {
             "GET": "orders",
             "content_type": "application/json",
             "parses": true,
-            "ms": 55.0
+            "ms": 55.8
           },
           {
             "GET": "order_invoices",
             "content_type": "application/json",
             "parses": true,
-            "ms": 65.2
+            "ms": 43.8
           },
           {
             "GET": "hotel_refund_rules",
             "content_type": "application/json",
             "parses": true,
-            "ms": 60.9
+            "ms": 56.4
           }
         ],
         "Io-Format_header": "application/json",
@@ -749,15 +735,15 @@
         "empty_collection": "returned as [] instead of {\"resource\": []}"
       },
       "calls": [
-        "GET room_types 200 60.4ms",
-        "GET hotels 200 54.8ms",
-        "GET hotel_rooms 200 37.2ms",
-        "GET bookings 200 92.6ms",
-        "GET customers 200 58.4ms",
-        "GET orders 200 55.0ms",
-        "GET order_invoices 200 65.2ms",
-        "GET hotel_refund_rules 200 60.9ms",
-        "POST hotel_ari 400 49.3ms"
+        "GET room_types 200 65.8ms",
+        "GET hotels 200 46.2ms",
+        "GET hotel_rooms 200 46.1ms",
+        "GET bookings 200 96.8ms",
+        "GET customers 200 52.1ms",
+        "GET orders 200 55.8ms",
+        "GET order_invoices 200 43.8ms",
+        "GET hotel_refund_rules 200 56.4ms",
+        "POST hotel_ari 400 35.6ms"
       ]
     },
     {
@@ -769,162 +755,204 @@
           {
             "call": "GET (root)",
             "n": 1,
-            "median_ms": 51.1,
-            "p95_ms": 51.1,
-            "max_ms": 51.1
+            "median_ms": 43.9,
+            "p95_ms": 43.9,
+            "max_ms": 43.9
           },
           {
             "call": "GET bookings",
             "n": 8,
-            "median_ms": 69.2,
-            "p95_ms": 149.2,
-            "max_ms": 149.2
+            "median_ms": 72.7,
+            "p95_ms": 124.3,
+            "max_ms": 124.3
           },
           {
             "call": "GET bookings/{id}",
             "n": 16,
-            "median_ms": 69.0,
-            "p95_ms": 89.9,
-            "max_ms": 89.9
+            "median_ms": 62.8,
+            "p95_ms": 77.0,
+            "max_ms": 77.0
           },
           {
             "call": "GET configurations",
             "n": 3,
-            "median_ms": 60.1,
-            "p95_ms": 63.8,
-            "max_ms": 63.8
+            "median_ms": 44.4,
+            "p95_ms": 59.1,
+            "max_ms": 59.1
           },
           {
             "call": "GET customers",
             "n": 2,
-            "median_ms": 51.1,
-            "p95_ms": 58.4,
-            "max_ms": 58.4
+            "median_ms": 45.2,
+            "p95_ms": 52.1,
+            "max_ms": 52.1
           },
           {
             "call": "GET hotel_refund_rules",
             "n": 2,
-            "median_ms": 52.5,
-            "p95_ms": 60.9,
-            "max_ms": 60.9
+            "median_ms": 51.3,
+            "p95_ms": 56.4,
+            "max_ms": 56.4
           },
           {
             "call": "GET hotel_room_types",
             "n": 6,
-            "median_ms": 43.2,
-            "p95_ms": 50.8,
-            "max_ms": 50.8
+            "median_ms": 49.8,
+            "p95_ms": 65.8,
+            "max_ms": 65.8
           },
           {
             "call": "GET hotel_rooms",
             "n": 1,
-            "median_ms": 37.2,
-            "p95_ms": 37.2,
-            "max_ms": 37.2
+            "median_ms": 46.1,
+            "p95_ms": 46.1,
+            "max_ms": 46.1
           },
           {
             "call": "GET hotels",
             "n": 1,
-            "median_ms": 54.8,
-            "p95_ms": 54.8,
-            "max_ms": 54.8
+            "median_ms": 46.2,
+            "p95_ms": 46.2,
+            "max_ms": 46.2
           },
           {
             "call": "GET hotels/{id}",
-            "n": 2,
-            "median_ms": 50.1,
-            "p95_ms": 56.3,
-            "max_ms": 56.3
+            "n": 3,
+            "median_ms": 60.8,
+            "p95_ms": 64.8,
+            "max_ms": 64.8
           },
           {
             "call": "GET languages",
-            "n": 1,
-            "median_ms": 58.2,
-            "p95_ms": 58.2,
-            "max_ms": 58.2
+            "n": 2,
+            "median_ms": 45.6,
+            "p95_ms": 47.2,
+            "max_ms": 47.2
           },
           {
             "call": "GET order_invoices",
             "n": 2,
-            "median_ms": 57.3,
-            "p95_ms": 65.2,
-            "max_ms": 65.2
-          },
-          {
-            "call": "GET orders",
-            "n": 1,
-            "median_ms": 55.0,
-            "p95_ms": 55.0,
-            "max_ms": 55.0
-          },
-          {
-            "call": "GET orders/{id}",
-            "n": 21,
-            "median_ms": 50.4,
-            "p95_ms": 62.2,
-            "max_ms": 62.6
-          },
-          {
-            "call": "GET room_bookings",
-            "n": 10,
-            "median_ms": 53.2,
-            "p95_ms": 61.2,
-            "max_ms": 61.2
-          },
-          {
-            "call": "GET room_types",
-            "n": 10,
-            "median_ms": 44.5,
-            "p95_ms": 61.6,
-            "max_ms": 61.6
-          },
-          {
-            "call": "GET tax_rule_groups",
-            "n": 1,
-            "median_ms": 53.6,
-            "p95_ms": 53.6,
-            "max_ms": 53.6
-          },
-          {
-            "call": "GET taxes",
-            "n": 1,
-            "median_ms": 58.8,
+            "median_ms": 51.3,
             "p95_ms": 58.8,
             "max_ms": 58.8
           },
           {
-            "call": "POST bookings",
+            "call": "GET orders",
+            "n": 1,
+            "median_ms": 55.8,
+            "p95_ms": 55.8,
+            "max_ms": 55.8
+          },
+          {
+            "call": "GET orders/{id}",
+            "n": 12,
+            "median_ms": 47.2,
+            "p95_ms": 62.1,
+            "max_ms": 62.1
+          },
+          {
+            "call": "GET room_bookings",
             "n": 3,
-            "median_ms": 209.9,
-            "p95_ms": 220.9,
-            "max_ms": 220.9
+            "median_ms": 62.1,
+            "p95_ms": 73.6,
+            "max_ms": 73.6
+          },
+          {
+            "call": "GET room_types",
+            "n": 9,
+            "median_ms": 50.6,
+            "p95_ms": 65.8,
+            "max_ms": 65.8
+          },
+          {
+            "call": "GET room_types/{id}",
+            "n": 1,
+            "median_ms": 49.4,
+            "p95_ms": 49.4,
+            "max_ms": 49.4
+          },
+          {
+            "call": "GET tax_rule_groups",
+            "n": 1,
+            "median_ms": 47.8,
+            "p95_ms": 47.8,
+            "max_ms": 47.8
+          },
+          {
+            "call": "GET tax_rule_groups/{id}",
+            "n": 1,
+            "median_ms": 36.7,
+            "p95_ms": 36.7,
+            "max_ms": 36.7
+          },
+          {
+            "call": "GET tax_rules",
+            "n": 1,
+            "median_ms": 58.0,
+            "p95_ms": 58.0,
+            "max_ms": 58.0
+          },
+          {
+            "call": "GET taxes/{id}",
+            "n": 2,
+            "median_ms": 60.1,
+            "p95_ms": 60.2,
+            "max_ms": 60.2
+          },
+          {
+            "call": "POST bookings",
+            "n": 2,
+            "median_ms": 199.7,
+            "p95_ms": 217.5,
+            "max_ms": 217.5
+          },
+          {
+            "call": "POST configurations",
+            "n": 1,
+            "median_ms": 42.6,
+            "p95_ms": 42.6,
+            "max_ms": 42.6
           },
           {
             "call": "POST hotel_ari",
             "n": 10,
-            "median_ms": 67.5,
-            "p95_ms": 98.2,
-            "max_ms": 98.2
+            "median_ms": 62.0,
+            "p95_ms": 111.7,
+            "max_ms": 111.7
+          },
+          {
+            "call": "POST hotel_refund_rules",
+            "n": 1,
+            "median_ms": 60.4,
+            "p95_ms": 60.4,
+            "max_ms": 60.4
           },
           {
             "call": "PUT bookings/{id}",
-            "n": 4,
-            "median_ms": 95.5,
-            "p95_ms": 170.0,
-            "max_ms": 170.0
+            "n": 3,
+            "median_ms": 114.5,
+            "p95_ms": 149.8,
+            "max_ms": 149.8
+          },
+          {
+            "call": "PUT hotels/{id}",
+            "n": 1,
+            "median_ms": 157.0,
+            "p95_ms": 157.0,
+            "max_ms": 157.0
           },
           {
             "call": "PUT room_bookings/{id}",
-            "n": 3,
-            "median_ms": 62.7,
-            "p95_ms": 70.0,
-            "max_ms": 70.0
+            "n": 2,
+            "median_ms": 63.9,
+            "p95_ms": 70.4,
+            "max_ms": 70.4
           }
         ],
         "overall": {
-          "calls": 109,
-          "median_ms": 57.3,
-          "max_ms": 220.9
+          "calls": 98,
+          "median_ms": 57.0,
+          "max_ms": 217.5
         },
         "note": "Single container on the same VM (no network latency); Kelly should budget extra for WAN + TLS."
       },
@@ -940,7 +968,7 @@
         "filter[name]": "[PS_OS_CANCELED]"
       },
       "status": 200,
-      "ms": 47.0
+      "ms": 66.6
     },
     {
       "method": "GET",
@@ -950,7 +978,7 @@
         "filter[name]": "[PS_OS_REFUND]"
       },
       "status": 200,
-      "ms": 38.5
+      "ms": 56.8
     },
     {
       "method": "GET",
@@ -960,7 +988,7 @@
         "filter[name]": "[PS_OS_PAYMENT_ACCEPTED]"
       },
       "status": 200,
-      "ms": 40.3
+      "ms": 54.7
     },
     {
       "method": "GET",
@@ -970,7 +998,7 @@
         "filter[name]": "[PS_OS_AWAITING_PAYMENT]"
       },
       "status": 200,
-      "ms": 40.5
+      "ms": 48.3
     },
     {
       "method": "GET",
@@ -979,109 +1007,7 @@
         "display": "full"
       },
       "status": 200,
-      "ms": 168.1
-    },
-    {
-      "method": "GET",
-      "path": "orders/8",
-      "params": {},
-      "status": 200,
-      "ms": 40.1
-    },
-    {
-      "method": "GET",
-      "path": "room_bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[8]"
-      },
-      "status": 200,
-      "ms": 41.2
-    },
-    {
-      "method": "GET",
-      "path": "orders/9",
-      "params": {},
-      "status": 200,
-      "ms": 42.5
-    },
-    {
-      "method": "GET",
-      "path": "room_bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[9]"
-      },
-      "status": 200,
-      "ms": 41.5
-    },
-    {
-      "method": "GET",
-      "path": "orders/10",
-      "params": {},
-      "status": 200,
-      "ms": 43.1
-    },
-    {
-      "method": "GET",
-      "path": "room_bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[10]"
-      },
-      "status": 200,
-      "ms": 50.7
-    },
-    {
-      "method": "GET",
-      "path": "orders/11",
-      "params": {},
-      "status": 200,
-      "ms": 38.3
-    },
-    {
-      "method": "GET",
-      "path": "room_bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[11]"
-      },
-      "status": 200,
-      "ms": 33.1
-    },
-    {
-      "method": "GET",
-      "path": "orders/12",
-      "params": {},
-      "status": 200,
-      "ms": 37.3
-    },
-    {
-      "method": "GET",
-      "path": "room_bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[12]"
-      },
-      "status": 200,
-      "ms": 38.2
-    },
-    {
-      "method": "GET",
-      "path": "orders/13",
-      "params": {},
-      "status": 200,
-      "ms": 39.1
-    },
-    {
-      "method": "GET",
-      "path": "room_bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[13]"
-      },
-      "status": 200,
-      "ms": 42.6
+      "ms": 122.9
     },
     {
       "method": "GET",
@@ -1091,7 +1017,7 @@
         "filter[name]": "[Deluxe Room]"
       },
       "status": 200,
-      "ms": 46.0
+      "ms": 59.8
     },
     {
       "method": "GET",
@@ -1101,7 +1027,7 @@
         "filter[id_product]": "[11]"
       },
       "status": 200,
-      "ms": 42.1
+      "ms": 65.8
     },
     {
       "method": "GET",
@@ -1111,7 +1037,7 @@
         "filter[name]": "[Premier Room]"
       },
       "status": 200,
-      "ms": 40.4
+      "ms": 54.5
     },
     {
       "method": "GET",
@@ -1121,7 +1047,7 @@
         "filter[id_product]": "[12]"
       },
       "status": 200,
-      "ms": 36.3
+      "ms": 45.7
     },
     {
       "method": "GET",
@@ -1131,7 +1057,7 @@
         "filter[name]": "[Club Room]"
       },
       "status": 200,
-      "ms": 34.4
+      "ms": 51.4
     },
     {
       "method": "GET",
@@ -1141,7 +1067,7 @@
         "filter[id_product]": "[13]"
       },
       "status": 200,
-      "ms": 38.0
+      "ms": 49.9
     },
     {
       "method": "GET",
@@ -1151,7 +1077,7 @@
         "filter[name]": "[Junior Suite]"
       },
       "status": 200,
-      "ms": 43.1
+      "ms": 44.4
     },
     {
       "method": "GET",
@@ -1161,7 +1087,7 @@
         "filter[id_product]": "[14]"
       },
       "status": 200,
-      "ms": 44.6
+      "ms": 41.7
     },
     {
       "method": "GET",
@@ -1171,7 +1097,7 @@
         "filter[name]": "[Executive Suite]"
       },
       "status": 200,
-      "ms": 47.1
+      "ms": 41.0
     },
     {
       "method": "GET",
@@ -1181,7 +1107,7 @@
         "filter[id_product]": "[15]"
       },
       "status": 200,
-      "ms": 44.2
+      "ms": 49.6
     },
     {
       "method": "GET",
@@ -1191,7 +1117,7 @@
         "filter[name]": "[Presidential Suite]"
       },
       "status": 200,
-      "ms": 61.6
+      "ms": 50.6
     },
     {
       "method": "GET",
@@ -1201,7 +1127,7 @@
         "filter[id_product]": "[16]"
       },
       "status": 200,
-      "ms": 50.8
+      "ms": 58.4
     },
     {
       "method": "GET",
@@ -1211,7 +1137,7 @@
         "filter[name]": "[Deluxe]"
       },
       "status": 200,
-      "ms": 58.8
+      "ms": 43.3
     },
     {
       "method": "GET",
@@ -1221,84 +1147,84 @@
         "filter[name]": "%[Suite]%"
       },
       "status": 200,
-      "ms": 42.9
+      "ms": 42.2
     },
     {
       "method": "POST",
       "path": "hotel_ari",
       "params": {},
       "status": 200,
-      "ms": 98.0
+      "ms": 92.1
     },
     {
       "method": "POST",
       "path": "hotel_ari",
       "params": {},
       "status": 200,
-      "ms": 61.9
+      "ms": 63.5
     },
     {
       "method": "POST",
       "path": "hotel_ari",
       "params": {},
       "status": 200,
-      "ms": 98.2
+      "ms": 111.7
     },
     {
       "method": "GET",
       "path": "bookings/1",
       "params": {},
       "status": 200,
-      "ms": 61.5
+      "ms": 68.3
     },
     {
       "method": "GET",
       "path": "bookings/2",
       "params": {},
       "status": 200,
-      "ms": 72.1
+      "ms": 77.0
     },
     {
       "method": "GET",
       "path": "bookings/3",
       "params": {},
       "status": 200,
-      "ms": 71.0
+      "ms": 74.6
     },
     {
       "method": "GET",
       "path": "bookings/4",
       "params": {},
       "status": 200,
-      "ms": 55.2
+      "ms": 61.9
     },
     {
       "method": "GET",
       "path": "bookings/5",
       "params": {},
       "status": 200,
-      "ms": 62.2
+      "ms": 49.5
     },
     {
       "method": "GET",
       "path": "bookings/6",
       "params": {},
       "status": 200,
-      "ms": 65.4
+      "ms": 63.1
     },
     {
       "method": "GET",
       "path": "bookings/7",
       "params": {},
       "status": 200,
-      "ms": 51.6
+      "ms": 57.8
     },
     {
       "method": "GET",
       "path": "bookings/1",
       "params": {},
       "status": 200,
-      "ms": 56.5
+      "ms": 65.5
     },
     {
       "method": "GET",
@@ -1308,7 +1234,7 @@
         "filter[id_customer]": "[2]"
       },
       "status": 200,
-      "ms": 145.4
+      "ms": 124.3
     },
     {
       "method": "GET",
@@ -1318,7 +1244,7 @@
         "filter[customer]": "guest1@example.com"
       },
       "status": 200,
-      "ms": 47.0
+      "ms": 63.5
     },
     {
       "method": "GET",
@@ -1328,24 +1254,24 @@
         "filter[customer]": "Guest One"
       },
       "status": 200,
-      "ms": 52.6
+      "ms": 57.9
     },
     {
       "method": "GET",
       "path": "orders/1",
       "params": {},
       "status": 200,
-      "ms": 53.1
+      "ms": 43.6
     },
     {
       "method": "GET",
       "path": "bookings",
       "params": {
         "display": "[id]",
-        "filter[reference]": "[WNSBOMTUX]"
+        "filter[reference]": "[GWATXQYLM]"
       },
       "status": 200,
-      "ms": 59.4
+      "ms": 49.4
     },
     {
       "method": "GET",
@@ -1355,7 +1281,7 @@
         "filter[email]": "[guest1@example.com]"
       },
       "status": 200,
-      "ms": 43.8
+      "ms": 38.4
     },
     {
       "method": "GET",
@@ -1365,367 +1291,171 @@
         "filter[name]": "[PS_TIMEZONE]"
       },
       "status": 200,
-      "ms": 60.1
+      "ms": 38.6
     },
     {
       "method": "GET",
       "path": "bookings/1",
       "params": {},
       "status": 200,
-      "ms": 70.8
+      "ms": 66.8
     },
     {
       "method": "GET",
       "path": "orders/1",
       "params": {},
       "status": 200,
-      "ms": 56.5
+      "ms": 49.0
     },
     {
       "method": "GET",
       "path": "bookings/2",
       "params": {},
       "status": 200,
-      "ms": 60.7
+      "ms": 47.3
     },
     {
       "method": "GET",
       "path": "orders/2",
       "params": {},
       "status": 200,
-      "ms": 50.4
+      "ms": 47.2
     },
     {
       "method": "GET",
       "path": "bookings/3",
       "params": {},
       "status": 200,
-      "ms": 78.9
+      "ms": 54.2
     },
     {
       "method": "GET",
       "path": "orders/3",
       "params": {},
       "status": 200,
-      "ms": 60.8
+      "ms": 43.1
     },
     {
       "method": "GET",
       "path": "bookings/4",
       "params": {},
       "status": 200,
-      "ms": 67.2
+      "ms": 58.7
     },
     {
       "method": "GET",
       "path": "orders/4",
       "params": {},
       "status": 200,
-      "ms": 58.0
+      "ms": 43.7
     },
     {
       "method": "GET",
       "path": "bookings/5",
       "params": {},
       "status": 200,
-      "ms": 73.2
+      "ms": 64.9
     },
     {
       "method": "GET",
       "path": "orders/5",
       "params": {},
       "status": 200,
-      "ms": 62.6
+      "ms": 55.2
     },
     {
       "method": "GET",
       "path": "bookings/6",
       "params": {},
       "status": 200,
-      "ms": 73.2
+      "ms": 70.2
     },
     {
       "method": "GET",
       "path": "orders/6",
       "params": {},
       "status": 200,
-      "ms": 57.0
+      "ms": 46.8
     },
     {
       "method": "GET",
       "path": "bookings/7",
       "params": {},
       "status": 200,
-      "ms": 89.9
+      "ms": 62.4
     },
     {
       "method": "GET",
       "path": "orders/7",
       "params": {},
       "status": 200,
-      "ms": 56.3
+      "ms": 47.2
     },
     {
       "method": "POST",
       "path": "hotel_ari",
       "params": {},
       "status": 200,
-      "ms": 76.9
+      "ms": 64.4
     },
     {
       "method": "POST",
       "path": "bookings",
       "params": {},
       "status": 200,
-      "ms": 186.1
+      "ms": 181.9
     },
     {
       "method": "PUT",
-      "path": "bookings/14",
+      "path": "bookings/8",
       "params": {},
       "status": 200,
-      "ms": 170.0
+      "ms": 149.8
     },
     {
       "method": "POST",
       "path": "hotel_ari",
       "params": {},
       "status": 200,
-      "ms": 78.2
+      "ms": 58.3
     },
     {
       "method": "POST",
       "path": "hotel_ari",
       "params": {},
       "status": 200,
-      "ms": 68.4
+      "ms": 60.5
     },
     {
       "method": "PUT",
-      "path": "bookings/14",
+      "path": "bookings/8",
       "params": {},
       "status": 200,
-      "ms": 91.8
-    },
-    {
-      "method": "GET",
-      "path": "orders/14",
-      "params": {},
-      "status": 200,
-      "ms": 62.2
-    },
-    {
-      "method": "GET",
-      "path": "bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[14]"
-      },
-      "status": 200,
-      "ms": 68.5
-    },
-    {
-      "method": "POST",
-      "path": "hotel_ari",
-      "params": {},
-      "status": 200,
-      "ms": 56.5
-    },
-    {
-      "method": "GET",
-      "path": "room_bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[14]"
-      },
-      "status": 200,
-      "ms": 48.6
-    },
-    {
-      "method": "PUT",
-      "path": "room_bookings/20",
-      "params": {},
-      "status": 200,
-      "ms": 70.0
-    },
-    {
-      "method": "POST",
-      "path": "hotel_ari",
-      "params": {},
-      "status": 200,
-      "ms": 66.5
-    },
-    {
-      "method": "GET",
-      "path": "hotel_refund_rules",
-      "params": {
-        "display": "full"
-      },
-      "status": 200,
-      "ms": 44.0
-    },
-    {
-      "method": "GET",
-      "path": "hotels/2",
-      "params": {},
-      "status": 200,
-      "ms": 43.9
-    },
-    {
-      "method": "GET",
-      "path": "hotels/2",
-      "params": {},
-      "status": 200,
-      "ms": 56.3
-    },
-    {
-      "method": "GET",
-      "path": "",
-      "params": {},
-      "status": 200,
-      "ms": 51.1
-    },
-    {
-      "method": "GET",
-      "path": "order_invoices",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[6]"
-      },
-      "status": 200,
-      "ms": 49.4
-    },
-    {
-      "method": "GET",
-      "path": "configurations",
-      "params": {
-        "display": "full",
-        "filter[name]": "[PS_SHOP_DETAILS]"
-      },
-      "status": 200,
-      "ms": 63.8
-    },
-    {
-      "method": "GET",
-      "path": "configurations",
-      "params": {
-        "display": "full",
-        "filter[name]": "[PS_INVOICE_TAXES_BREAKDOWN]"
-      },
-      "status": 200,
-      "ms": 57.3
-    },
-    {
-      "method": "GET",
-      "path": "languages",
-      "params": {
-        "display": "[id]"
-      },
-      "status": 200,
-      "ms": 58.2
-    },
-    {
-      "method": "GET",
-      "path": "taxes",
-      "params": {
-        "display": "full"
-      },
-      "status": 200,
-      "ms": 58.8
-    },
-    {
-      "method": "GET",
-      "path": "tax_rule_groups",
-      "params": {
-        "display": "full"
-      },
-      "status": 200,
-      "ms": 53.6
-    },
-    {
-      "method": "POST",
-      "path": "hotel_ari",
-      "params": {},
-      "status": 200,
-      "ms": 53.3
-    },
-    {
-      "method": "POST",
-      "path": "bookings",
-      "params": {},
-      "status": 500,
-      "ms": 220.9
-    },
-    {
-      "method": "GET",
-      "path": "bookings",
-      "params": {
-        "display": "full",
-        "filter[id_room_type]": "[16]"
-      },
-      "status": 200,
-      "ms": 70.0
-    },
-    {
-      "method": "GET",
-      "path": "orders/9",
-      "params": {},
-      "status": 200,
-      "ms": 39.4
-    },
-    {
-      "method": "GET",
-      "path": "orders/12",
-      "params": {},
-      "status": 200,
-      "ms": 46.5
-    },
-    {
-      "method": "GET",
-      "path": "orders/15",
-      "params": {},
-      "status": 200,
-      "ms": 45.0
-    },
-    {
-      "method": "GET",
-      "path": "bookings/15",
-      "params": {},
-      "status": 200,
-      "ms": 74.8
-    },
-    {
-      "method": "GET",
-      "path": "room_types",
-      "params": {
-        "display": "full",
-        "filter[name]": "[Tax probe room]"
-      },
-      "status": 200,
-      "ms": 42.4
-    },
-    {
-      "method": "POST",
-      "path": "bookings",
-      "params": {},
-      "status": 200,
-      "ms": 209.9
-    },
-    {
-      "method": "GET",
-      "path": "bookings",
-      "params": {
-        "display": "full"
-      },
-      "status": 200,
-      "ms": 149.2
+      "ms": 83.3
     },
     {
       "method": "GET",
       "path": "orders/8",
       "params": {},
       "status": 200,
-      "ms": 39.5
+      "ms": 56.6
+    },
+    {
+      "method": "GET",
+      "path": "bookings",
+      "params": {
+        "display": "full",
+        "filter[id_order]": "[8]"
+      },
+      "status": 200,
+      "ms": 61.0
+    },
+    {
+      "method": "POST",
+      "path": "hotel_ari",
+      "params": {},
+      "status": 200,
+      "ms": 78.6
     },
     {
       "method": "GET",
@@ -1735,14 +1465,252 @@
         "filter[id_order]": "[8]"
       },
       "status": 200,
-      "ms": 49.3
+      "ms": 38.2
+    },
+    {
+      "method": "PUT",
+      "path": "room_bookings/12",
+      "params": {},
+      "status": 200,
+      "ms": 57.4
+    },
+    {
+      "method": "POST",
+      "path": "hotel_ari",
+      "params": {},
+      "status": 200,
+      "ms": 54.4
+    },
+    {
+      "method": "GET",
+      "path": "hotel_refund_rules",
+      "params": {
+        "display": "full"
+      },
+      "status": 200,
+      "ms": 46.3
+    },
+    {
+      "method": "GET",
+      "path": "languages",
+      "params": {
+        "display": "[id]"
+      },
+      "status": 200,
+      "ms": 47.2
+    },
+    {
+      "method": "POST",
+      "path": "hotel_refund_rules",
+      "params": {},
+      "status": 201,
+      "ms": 60.4
+    },
+    {
+      "method": "GET",
+      "path": "hotels/2",
+      "params": {},
+      "status": 200,
+      "ms": 64.8
+    },
+    {
+      "method": "GET",
+      "path": "languages",
+      "params": {
+        "display": "[id]"
+      },
+      "status": 200,
+      "ms": 44.0
+    },
+    {
+      "method": "PUT",
+      "path": "hotels/2",
+      "params": {},
+      "status": 200,
+      "ms": 157.0
+    },
+    {
+      "method": "GET",
+      "path": "hotels/2",
+      "params": {},
+      "status": 200,
+      "ms": 60.8
+    },
+    {
+      "method": "GET",
+      "path": "",
+      "params": {},
+      "status": 200,
+      "ms": 43.9
+    },
+    {
+      "method": "GET",
+      "path": "room_types/15",
+      "params": {},
+      "status": 200,
+      "ms": 49.4
+    },
+    {
+      "method": "GET",
+      "path": "tax_rule_groups/5",
+      "params": {},
+      "status": 200,
+      "ms": 36.7
+    },
+    {
+      "method": "GET",
+      "path": "tax_rules",
+      "params": {
+        "display": "full",
+        "filter[id_tax_rules_group]": "[5]"
+      },
+      "status": 200,
+      "ms": 58.0
+    },
+    {
+      "method": "GET",
+      "path": "taxes/5",
+      "params": {},
+      "status": 200,
+      "ms": 60.0
+    },
+    {
+      "method": "GET",
+      "path": "taxes/6",
+      "params": {},
+      "status": 200,
+      "ms": 60.2
+    },
+    {
+      "method": "GET",
+      "path": "configurations",
+      "params": {
+        "display": "full",
+        "filter[name]": "[PS_INVOICE_TAXES_BREAKDOWN]"
+      },
+      "status": 200,
+      "ms": 59.1
+    },
+    {
+      "method": "GET",
+      "path": "order_invoices",
+      "params": {
+        "display": "full",
+        "filter[id_order]": "[6]"
+      },
+      "status": 200,
+      "ms": 58.8
+    },
+    {
+      "method": "GET",
+      "path": "hotels/2",
+      "params": {},
+      "status": 200,
+      "ms": 45.4
+    },
+    {
+      "method": "GET",
+      "path": "configurations",
+      "params": {
+        "display": "full",
+        "filter[name]": "[PS_SHOP_DETAILS]"
+      },
+      "status": 200,
+      "ms": 44.4
+    },
+    {
+      "method": "POST",
+      "path": "configurations",
+      "params": {},
+      "status": 201,
+      "ms": 42.6
+    },
+    {
+      "method": "GET",
+      "path": "tax_rule_groups",
+      "params": {
+        "display": "full"
+      },
+      "status": 200,
+      "ms": 47.8
+    },
+    {
+      "method": "POST",
+      "path": "hotel_ari",
+      "params": {},
+      "status": 200,
+      "ms": 56.0
+    },
+    {
+      "method": "POST",
+      "path": "bookings",
+      "params": {},
+      "status": 500,
+      "ms": 217.5
+    },
+    {
+      "method": "GET",
+      "path": "bookings",
+      "params": {
+        "display": "full",
+        "filter[id_room_type]": "[16]"
+      },
+      "status": 200,
+      "ms": 81.9
     },
     {
       "method": "GET",
       "path": "orders/9",
       "params": {},
       "status": 200,
-      "ms": 47.5
+      "ms": 42.8
+    },
+    {
+      "method": "GET",
+      "path": "bookings/9",
+      "params": {},
+      "status": 200,
+      "ms": 54.0
+    },
+    {
+      "method": "GET",
+      "path": "bookings",
+      "params": {
+        "display": "full"
+      },
+      "status": 200,
+      "ms": 111.8
+    },
+    {
+      "method": "GET",
+      "path": "orders/8",
+      "params": {},
+      "status": 200,
+      "ms": 62.1
+    },
+    {
+      "method": "GET",
+      "path": "room_bookings",
+      "params": {
+        "display": "full",
+        "filter[id_order]": "[8]"
+      },
+      "status": 200,
+      "ms": 73.6
+    },
+    {
+      "method": "GET",
+      "path": "orders/9",
+      "params": {},
+      "status": 200,
+      "ms": 53.4
+    },
+    {
+      "method": "PUT",
+      "path": "bookings/9",
+      "params": {},
+      "status": 200,
+      "ms": 114.5
     },
     {
       "method": "GET",
@@ -1752,154 +1720,14 @@
         "filter[id_order]": "[9]"
       },
       "status": 200,
-      "ms": 40.9
-    },
-    {
-      "method": "GET",
-      "path": "orders/10",
-      "params": {},
-      "status": 200,
-      "ms": 46.1
-    },
-    {
-      "method": "GET",
-      "path": "room_bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[10]"
-      },
-      "status": 200,
-      "ms": 36.9
-    },
-    {
-      "method": "GET",
-      "path": "orders/11",
-      "params": {},
-      "status": 200,
-      "ms": 47.3
-    },
-    {
-      "method": "GET",
-      "path": "room_bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[11]"
-      },
-      "status": 200,
-      "ms": 57.8
-    },
-    {
-      "method": "GET",
-      "path": "orders/12",
-      "params": {},
-      "status": 200,
-      "ms": 55.7
-    },
-    {
-      "method": "GET",
-      "path": "room_bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[12]"
-      },
-      "status": 200,
-      "ms": 55.9
-    },
-    {
-      "method": "GET",
-      "path": "orders/13",
-      "params": {},
-      "status": 200,
-      "ms": 53.5
-    },
-    {
-      "method": "GET",
-      "path": "room_bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[13]"
-      },
-      "status": 200,
-      "ms": 50.6
-    },
-    {
-      "method": "GET",
-      "path": "orders/14",
-      "params": {},
-      "status": 200,
-      "ms": 49.5
-    },
-    {
-      "method": "GET",
-      "path": "room_bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[14]"
-      },
-      "status": 200,
-      "ms": 58.9
-    },
-    {
-      "method": "GET",
-      "path": "orders/15",
-      "params": {},
-      "status": 200,
-      "ms": 45.8
+      "ms": 62.1
     },
     {
       "method": "PUT",
-      "path": "bookings/15",
+      "path": "room_bookings/13",
       "params": {},
       "status": 200,
-      "ms": 78.9
-    },
-    {
-      "method": "GET",
-      "path": "room_bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[15]"
-      },
-      "status": 200,
-      "ms": 61.2
-    },
-    {
-      "method": "PUT",
-      "path": "room_bookings/21",
-      "params": {},
-      "status": 200,
-      "ms": 59.8
-    },
-    {
-      "method": "GET",
-      "path": "orders/16",
-      "params": {},
-      "status": 200,
-      "ms": 47.3
-    },
-    {
-      "method": "PUT",
-      "path": "bookings/16",
-      "params": {},
-      "status": 200,
-      "ms": 99.3
-    },
-    {
-      "method": "GET",
-      "path": "room_bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[16]"
-      },
-      "status": 200,
-      "ms": 59.1
-    },
-    {
-      "method": "PUT",
-      "path": "room_bookings/22",
-      "params": {},
-      "status": 200,
-      "ms": 62.7
+      "ms": 70.4
     },
     {
       "method": "GET",
@@ -1909,7 +1737,7 @@
         "limit": 2
       },
       "status": 200,
-      "ms": 60.4
+      "ms": 65.8
     },
     {
       "method": "GET",
@@ -1919,7 +1747,7 @@
         "limit": 2
       },
       "status": 200,
-      "ms": 54.8
+      "ms": 46.2
     },
     {
       "method": "GET",
@@ -1929,7 +1757,7 @@
         "limit": 2
       },
       "status": 200,
-      "ms": 37.2
+      "ms": 46.1
     },
     {
       "method": "GET",
@@ -1939,7 +1767,7 @@
         "limit": 2
       },
       "status": 200,
-      "ms": 92.6
+      "ms": 96.8
     },
     {
       "method": "GET",
@@ -1949,7 +1777,7 @@
         "limit": 2
       },
       "status": 200,
-      "ms": 58.4
+      "ms": 52.1
     },
     {
       "method": "GET",
@@ -1959,7 +1787,7 @@
         "limit": 2
       },
       "status": 200,
-      "ms": 55.0
+      "ms": 55.8
     },
     {
       "method": "GET",
@@ -1969,7 +1797,7 @@
         "limit": 2
       },
       "status": 200,
-      "ms": 65.2
+      "ms": 43.8
     },
     {
       "method": "GET",
@@ -1979,14 +1807,14 @@
         "limit": 2
       },
       "status": 200,
-      "ms": 60.9
+      "ms": 56.4
     },
     {
       "method": "POST",
       "path": "hotel_ari",
       "params": {},
       "status": 400,
-      "ms": 49.3
+      "ms": 35.6
     }
   ]
 }

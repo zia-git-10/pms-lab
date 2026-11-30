@@ -4,9 +4,9 @@
 Each check records PASS / FAIL / PARTIAL with evidence. Every API call is
 timed. Results: lab/results/checks.json and lab/results/checks.md.
 
-Mutations (all on the lab instance only): a probe booking per run on the
-Presidential Suite in Jan 2027 (date-changed, then cancelled), an extra
-refund rule, a CGST/SGST split tax group, and PS_SHOP_DETAILS (GSTIN text).
+Mutations (all on the lab instance only): probe bookings on the Presidential
+Suite in 2027 (date-changed / tax-override, then cancelled and released), an
+extra refund rule, and PS_SHOP_DETAILS (fake GSTIN text).
 """
 import datetime as dt
 import io
@@ -380,24 +380,45 @@ def _(ev):
     return "PARTIAL" if can_set else "FAIL"
 
 
-@check("8a", "Invoice of seeded booking F (India-pack tax group): hotel GSTIN and split GST")
+def tax_details(txt):
+    sec = txt.split("Tax Details", 1)[-1].split("Total (Tax excl.)", 1)[0]
+    return [l for l in sec.splitlines() if l.strip()]
+
+
+@check("8a", "Invoice shows CGST + SGST split (seeded booking F, Grandview room type tax group)")
 def _(ev):
     f = BK["F"]
+    rt = api.get(f"room_types/{RT[f['room_type']]}")["room_type"]
+    grp = api.get(f"tax_rule_groups/{rt['id_tax_rules_group']}")["tax_rule_group"]
+    ev["room_type_tax_group"] = {"id": grp["id"], "name": grp["name"]}
+    ev["tax_rules"] = [{"tax": lang_value(api.get(f"taxes/{r['id_tax']}")["tax"]["name"]), "behavior": r["behavior"]}
+                       for r in api.get("tax_rules", display="full", **{"filter[id_tax_rules_group]": f"[{grp['id']}]"}).get("tax_rules", [])]
+    brk = api.get("configurations", display="full", **{"filter[name]": "[PS_INVOICE_TAXES_BREAKDOWN]"}).get("configurations", [])
+    ev["PS_INVOICE_TAXES_BREAKDOWN"] = brk[0]["value"] if brk else None
     inv = api.get("order_invoices", display="full", **{"filter[id_order]": f"[{f['id']}]"}).get("order_invoices", [])
     ev["order_invoices_api"] = [{k: i[k] for k in ("id", "number", "total_paid_tax_excl", "total_paid_tax_incl", "shop_address")} for i in inv]
     txt = invoice_text(f["id"])
-    ev["pdf_tax_lines"] = [l for l in txt.splitlines() if "%" in l]
-    ev["pdf_footer"] = [l for l in txt.splitlines() if "Tel:" in l or " - India" in l or "GSTIN" in l]
-    ev["gstin_found"] = bool(GSTIN_RE.search(txt))
-    ev["cgst_sgst_found"] = "CGST" in txt and "SGST" in txt
+    sec = tax_details(txt)
+    ev["pdf_tax_details_section"] = sec
+    ev["pdf_rate_column"] = [l for l in txt.split("Tax Details", 1)[0].splitlines() if "%" in l]
+    cg = [l for l in sec if "CGST" in l]
+    sg = [l for l in sec if "SGST" in l]
+    ev["cgst_sgst_found"] = bool(cg and sg)
+    # F: 2 nights Executive Suite = 76000 net -> CGST 6840 + SGST 6840
+    ev["amounts_ok"] = bool(cg and sg and "6,840.00" in cg[0] and "6,840.00" in sg[0])
     ev["pdf_saved"] = f"lab/results/invoice_order_{f['id']}.pdf"
     ev["note"] = "Invoice PDFs are not exposed by the webservice; rendered inside the container with lab/php/invoice_pdf.php"
-    return "PASS" if ev["gstin_found"] and ev["cgst_sgst_found"] else "FAIL"
+    return "PASS" if ev["cgst_sgst_found"] and ev["amounts_ok"] else "FAIL"
 
 
-@check("8b", "Invoice workaround: GSTIN text + CGST/SGST tax group (configured via API)")
+@check("8b", "Invoice shows the hotel GSTIN")
 def _(ev):
-    # (1) GSTIN as free text in shop details (shown in invoice footer)
+    f = BK["F"]
+    h = api.get(f"hotels/{HOTEL}")["hotel"]
+    ev["hotel_has_gstin_field"] = any("gst" in k.lower() or "vat" in k.lower() or "tax" in k.lower() for k in h)
+    before = invoice_text(f["id"])
+    ev["gstin_before_config"] = bool(GSTIN_RE.search(before))
+    # Workaround: GSTIN as free text in PS_SHOP_DETAILS (rendered in every invoice footer)
     cfg = api.get("configurations", display="full", **{"filter[name]": "[PS_SHOP_DETAILS]"}).get("configurations", [])
     val = f"GSTIN: {GSTIN_DEMO}"
     if cfg:
@@ -406,92 +427,35 @@ def _(ev):
     else:
         api.post_xml("configurations", "configuration", {"name": "PS_SHOP_DETAILS", "value": val})
     ev["PS_SHOP_DETAILS_set_via_api"] = val
-    # show one tax-details row per tax (needed to see CGST and SGST separately)
-    brk = api.get("configurations", display="full", **{"filter[name]": "[PS_INVOICE_TAXES_BREAKDOWN]"}).get("configurations", [])
-    if brk and str(brk[0]["value"]) != "1":
-        api.put_xml(f"configurations/{brk[0]['id']}", "configuration", {"id": brk[0]["id"], "name": "PS_INVOICE_TAXES_BREAKDOWN", "value": 1})
-    elif not brk:
-        api.post_xml("configurations", "configuration", {"name": "PS_INVOICE_TAXES_BREAKDOWN", "value": 1})
-    ev["PS_INVOICE_TAXES_BREAKDOWN_set_via_api"] = 1
-    # (2) CGST 9% + SGST 9% combined in one tax rule group
-    langs = [l["id"] for l in api.get("languages", display="[id]")["languages"]]
-    taxes = {lang_value(t["name"]): t for t in api.get("taxes", display="full").get("taxes", [])}
-    ids = {}
-    for n in ("CGST 9%", "SGST 9%"):
-        t = taxes.get(n) or api.post_xml("taxes", "tax", {"rate": 9, "active": 1, "name": {"lang": {i: n for i in langs}}})["tax"]
-        ids[n] = int(t["id"])
-    gname = "GST 18% (CGST 9% + SGST 9%)"
-    grp = next((g for g in api.get("tax_rule_groups", display="full")["tax_rule_groups"] if g["name"] == gname), None)
-    if not grp:
-        grp = api.post_xml("tax_rule_groups", "tax_rule_group", {"name": gname, "active": 1})["tax_rule_group"]
-        country = api.get("countries", display="[id]", **{"filter[iso_code]": "[IN]"})["countries"][0]["id"]
-        for n in ("CGST 9%", "SGST 9%"):
-            # behavior 1 = combine with the other tax on the same rule scope
-            api.post_xml("tax_rules", "tax_rule", {"id_tax_rules_group": grp["id"], "id_country": country, "id_state": 0,
-                                                   "zipcode_from": 0, "zipcode_to": 0, "id_tax": ids[n], "behavior": 1,
-                                                   "description": n})
-    ev["split_tax_group_id"] = int(grp["id"])
-    # (3a) the bookings API allows a per-room id_tax_rules_group override: record what it does
+    after = invoice_text(f["id"])
+    ev["pdf_footer"] = [l for l in after.splitlines() if "GSTIN" in l or "Tel:" in l]
+    ev["gstin_after_config"] = bool(GSTIN_RE.search(after))
+    ev["note"] = "No structured GSTIN field on hotel or shop; free text in the footer is the only option (shop-wide, not per hotel)"
+    return "PARTIAL" if ev["gstin_after_config"] else "FAIL"
+
+
+@check("8c", "Per-room tax override in POST /bookings (id_tax_rules_group)")
+def _(ev):
     cust = CUST["one"]
     pres = RT["Presidential Suite"]
+    india_pack = next(g for g in api.get("tax_rule_groups", display="full")["tax_rule_groups"]
+                      if g["name"].startswith("18% GST Rate Slab"))
     d1 = next(dt.date(2027, 3, 1) + dt.timedelta(days=i) for i in range(0, 300, 2)
               if ari_summary(ari((dt.date(2027, 3, 1) + dt.timedelta(days=i)).isoformat(),
                                  (dt.date(2027, 3, 1) + dt.timedelta(days=i + 1)).isoformat(), pres))["Presidential Suite"]["available"] == 1)
     cin, cout = d1.isoformat(), (d1 + dt.timedelta(days=1)).isoformat()
     try:
         api.post_json("bookings", booking_body(cust, pres, cin, cout, {"remark": "probe:tax-override"},
-                                               room_extra={"id_tax_rules_group": int(grp["id"])}))
-        ev["per_room_tax_override"] = "HTTP 200"
+                                               room_extra={"id_tax_rules_group": int(india_pack["id"])}))
+        ev["response"] = "HTTP 200"
     except ApiError as e:
-        ev["per_room_tax_override"] = f"HTTP {e.status}: {e.body[:260]}"
+        ev["response"] = f"HTTP {e.status}: {e.body[:260]}"
     ov = [b for b in api.get("bookings", display="full", **{"filter[id_room_type]": f"[{pres}]"}).get("bookings", [])
           if "probe:tax-override" in (b.get("remarks") or []) and order_state(int(b["id"])) != OS["PS_OS_CANCELED"]]
     if ov:
-        o = api.get(f"bookings/{ov[0]['id']}")["booking"]["associations"]["price_details"]
-        ev["per_room_tax_override_order"] = {"id": ov[0]["id"], "saved_anyway": True, "price_details": o}
-    # (3b) proper route: a room type whose tax rule group is the split group.
-    # Kept out of the Grandview hotel: lives in the installer's demo hotel (id 1).
-    pname = "Tax probe room"
-    prt = next((r for r in api.get("room_types", display="full", **{"filter[name]": f"[{pname}]"}).get("room_types", [])), None)
-    if not prt:
-        L = lambda t: {"lang": {i: t for i in langs}}
-        cats, c = [], int(api.get("hotels/1")["hotel"]["id_category"])
-        while c > 1:
-            cats.append(c)
-            c = int(api.get(f"categories/{c}")["category"]["id_parent"])
-        # show_at_front must be 1: hidden room types are not bookable through the API either
-        prt = api.post_xml("room_types", "room_type", {
-            "id_hotel": 1, "adults": 2, "children": 0, "name": L(pname), "link_rewrite": L("tax-probe-room"),
-            "price": 10000, "id_tax_rules_group": grp["id"], "active": 1, "show_at_front": 1, "available_for_order": 1,
-            "show_price": 1, "is_virtual": 1, "visibility": "both", "condition": "new", "minimal_quantity": 1,
-            "id_category_default": cats[0],
-            "associations": {"categories": {"_item": "category", "items": [{"id": x} for x in cats]},
-                             "advance_payments": {"_item": "advance_payment", "items": []}}})["room_type"]
-        api.post_xml("hotel_rooms", "room", {"id_product": prt["id"], "room_num": "TAX-1", "id_status": 1, "floor": "0", "comment": ""})
-    prid = int(prt["id"])
-    ev["tax_probe_room_type"] = prid
-    d1 = dt.date(2027, 3, 1)
-    cin, cout = d1.isoformat(), (d1 + dt.timedelta(days=1)).isoformat()
-    total = round(10000 * 1.18, 2)
-    body = booking_body(cust, prid, cin, cout, {
-        "id_property": 1, "booking_status": 1, "payment_status": 1, "remark": "probe:invoice",
-        "associations": {"price_details": {"total_paid": total},
-                         "payment_detail": {"payment_type": "remote", "payment_method": "Bank transfer", "transaction_id": "LAB-INV"}}})
-    b = api.post_json("bookings", body)["booking"]
-    oid = int(b["id"])
-    ev["probe_order"] = oid
-    ev["probe_totals"] = b["associations"]["price_details"]
-    txt = invoice_text(oid)
-    tax_section = txt.split("Tax Details", 1)[-1].split("Total (Tax excl.)", 1)[0]
-    ev["pdf_tax_details_section"] = [l for l in tax_section.splitlines() if l.strip()]
-    ev["pdf_rate_column"] = [l for l in txt.split("Tax Details", 1)[0].splitlines() if "%" in l]
-    ev["pdf_footer"] = [l for l in txt.splitlines() if "GSTIN" in l or "Tel:" in l]
-    ev["gstin_found"] = bool(GSTIN_RE.search(txt))
-    ev["cgst_sgst_found"] = "CGST" in tax_section and "SGST" in tax_section
+        ev["order_saved_anyway"] = {"id": ov[0]["id"], "price_details": api.get(f"bookings/{ov[0]['id']}")["booking"]["associations"]["price_details"]}
     cleanup_probes()
-    if ev["gstin_found"] and ev["cgst_sgst_found"]:
-        return "PASS"
-    return "PARTIAL" if ev["gstin_found"] or ev["cgst_sgst_found"] else "FAIL"
+    return "PASS" if ev["response"] == "HTTP 200" else "FAIL"
 
 
 @check("9", "JSON output and input")

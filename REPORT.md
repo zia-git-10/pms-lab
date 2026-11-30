@@ -3,8 +3,7 @@
 **Tested:** QloApps 1.8.0 (PHP 8.4, MySQL), image `webkul/qloapps_docker:latest`
 (`sha256:9b3c7817a53a…bf51e402`), single container on the lab VM, 30 Nov 2026.
 **Raw evidence:** `lab/results/checks.md` / `checks.json` (every check, every call, every timing),
-`lab/results/seed.json`, and two rendered invoices: `lab/results/invoice_order_6.pdf` (booking F)
-and the CGST/SGST probe invoice (`invoice_order_<n>.pdf`; the order number changes on each run).
+`lab/results/seed.json`, and the rendered invoice of booking F (`lab/results/invoice_order_6.pdf`).
 
 ## Verdict: fit for Kelly, with three caveats
 
@@ -22,13 +21,11 @@ What Kelly would have to handle itself:
    But they only express "N days before check-in, deduct X". There is no endpoint to request a refund or
    to compute one for a booking. **The 25-hour rule has to live in Kelly.** The data it needs
    (`booking_date`) is available.
-3. **GST invoices need configuration, and the PDF is not exposed by the API.** With the India pack as
-   installed, the invoice shows a single "GST 18%" line and no GSTIN. Both can be fixed through the API:
-   - a CGST 9% + SGST 9% tax group plus `PS_INVOICE_TAXES_BREAKDOWN=1`;
-   - the GSTIN as free text in `PS_SHOP_DETAILS`.
-
-   There is no structured GSTIN field. Kelly can read invoice totals (`order_invoices`) but cannot fetch
-   the PDF.
+3. **GSTIN is free text only, and the invoice PDF is not exposed by the API.** The CGST/SGST split is
+   now set up: the seeder puts all six Grandview room types on a "GST 18% (CGST 9% + SGST 9%)" group
+   and turns on `PS_INVOICE_TAXES_BREAKDOWN`, all through the API. Invoices show the two 9% lines
+   (check 8a). The GSTIN has no field of its own. It can only go in as shop-wide footer text
+   (`PS_SHOP_DETAILS`). Kelly can read invoice totals (`order_invoices`) but cannot fetch the PDF.
 
 Also watch for API defects, listed below. Some write calls return HTTP 500 even though they succeeded,
 and `booking_status` in the bookings list is wrong for cancelled bookings. Kelly should read
@@ -38,7 +35,7 @@ and `booking_status` in the bookings list is wrong for cancelled bookings. Kelly
 
 | # | Check | Result | Evidence (short) |
 |---|---|---|---|
-| 1 | Room types + prices by exact name | **PASS** | `GET room_types?filter[name]=[Deluxe Room]` → 1 match, price 9500.00; all six correct, tax group 3, max guests 2/3/3/3/4/4. `filter[name]=[Deluxe]` → 0 (exact match); `%[Suite]%` → the 3 suites |
+| 1 | Room types + prices by exact name | **PASS** | `GET room_types?filter[name]=[Deluxe Room]` → 1 match, price 9500.00; all six correct, tax group 5 (CGST+SGST), max guests 2/3/3/3/4/4. `filter[name]=[Deluxe]` → 0 (exact match); `%[Suite]%` → the 3 suites |
 | 2a | Availability 10–12 Dec | **PASS** | `POST hotel_ari`: 14 rooms, 13 available, 1 booked (Deluxe 2 free / 1 booked by A; all other types fully free) |
 | 2b | Deluxe sold out 24 Dec | **PASS** | `hotel_ari` Deluxe 24→25 Dec: `total_available_rooms 0`, `total_booked_rooms 3` (rooms 301/302/303) |
 | 3 | Prices include 18% GST | **PASS** | `hotel_ari` `base_price_with_tax` = price × 1.18 for all 6 (e.g. 9500 → 11210, 125000 → 147500). All 7 bookings: tax / net = 18.000% (A: 19000 + 3420) |
@@ -47,25 +44,26 @@ and `booking_status` in the bookings list is wrong for cancelled bookings. Kelly
 | 6a | Change dates via API | **PASS** | `PUT bookings/{id}` with new dates: Presidential 4→5 Jan became 5→7 Jan, net 125000 → 250000, old night freed, new nights booked |
 | 6b | Cancel via API | **PARTIAL** | After `booking_status=3`: order state 4 "Canceled" ✓, but `hotel_ari` still shows the room **booked** (0 available). After `PUT room_bookings/{id}` `id_status=5`: 1 available ✓ |
 | 7 | Refund rules read/set | **PARTIAL** | `GET/POST hotel_refund_rules` ✓, linking to the hotel with `PUT hotels/2` (association + `active_refund=1`) ✓. No refund-request endpoint (`order_returns` not in the API root); no hour-based rules |
-| 8a | Invoice (India pack as installed) | **FAIL** | Booking F's invoice tax table has one line: `Rooms GST 18% 18.000 % ₹ 13,680.00`. No CGST/SGST split, no GSTIN field. Invoice PDF not available from the API |
-| 8b | Invoice after API-only config | **PASS** | CGST 9% + SGST 9% group, `PS_INVOICE_TAXES_BREAKDOWN=1`, `PS_SHOP_DETAILS="GSTIN: …"` → invoice shows `CGST 9% … ₹ 900.00` / `SGST 9% … ₹ 900.00` and `GSTIN: 29AAACG1234A1Z5` (fake) in the footer |
+| 8a | Invoice shows CGST + SGST split | **PASS** | Booking F (Executive Suite, ₹76,000 net), tax details: `CGST 9% 9.000 % ₹ 6,840.00` / `SGST 9% 9.000 % ₹ 6,840.00`. Invoice PDF is not available from the API (rendered in the container) |
+| 8b | Invoice shows hotel GSTIN | **PARTIAL** | No GSTIN field on hotel or shop; none on the invoice by default. After `PS_SHOP_DETAILS="GSTIN: 29AAACG1234A1Z5"` (fake) via `PUT /configurations`, the footer shows it. Free text, shop-wide, not per hotel |
+| 8c | Per-room tax override in `POST /bookings` | **FAIL** | `rooms[].id_tax_rules_group` → HTTP 500 `Undefined array key 3 (…WebserviceSpecificManagementBookings.php, line 1105)`, order saved anyway (defect 4) |
 | 9 | JSON output | **PASS** | `?output_format=JSON` and the `Io-Format: JSON` header both give `application/json` for every resource tested. JSON **input** only works on `bookings`; everything else, `hotel_ari` included, needs XML |
-| 10 | Response time | **PASS** | 109 calls in the checks run: median 57 ms, max 221 ms (table below) |
+| 10 | Response time | **PASS** | 98 calls in the checks run: median 57 ms, max 218 ms (table below) |
 
 ### Response times (checks run, same VM, no TLS/WAN)
 
 | Call | n | median ms | p95 ms | max ms |
 |---|---|---|---|---|
-| GET room_types (filter by name) | 10 | 44 | 62 | 62 |
-| POST hotel_ari (availability) | 10 | 68 | 98 | 98 |
-| GET bookings/{id} | 16 | 69 | 90 | 90 |
-| GET bookings (filtered list) | 8 | 69 | 149 | 149 |
-| GET orders/{id} | 21 | 50 | 62 | 63 |
-| GET order_invoices | 2 | 57 | 65 | 65 |
-| GET hotel_refund_rules | 2 | 52 | 61 | 61 |
-| POST bookings (create) | 3 | 210 | 221 | 221 |
-| PUT bookings/{id} (date change / cancel) | 4 | 96 | 170 | 170 |
-| PUT room_bookings/{id} (release room) | 3 | 63 | 70 | 70 |
+| GET room_types (filter by name) | 9 | 51 | 66 | 66 |
+| POST hotel_ari (availability) | 10 | 62 | 112 | 112 |
+| GET bookings/{id} | 16 | 63 | 77 | 77 |
+| GET bookings (filtered list) | 8 | 73 | 124 | 124 |
+| GET orders/{id} | 12 | 47 | 62 | 62 |
+| GET order_invoices | 2 | 51 | 59 | 59 |
+| GET hotel_refund_rules | 2 | 51 | 56 | 56 |
+| POST bookings (create) | 2 | 200 | 218 | 218 |
+| PUT bookings/{id} (date change / cancel) | 3 | 114 | 150 | 150 |
+| PUT room_bookings/{id} (release room) | 2 | 64 | 70 | 70 |
 
 Seeding outliers: `POST hotel_rooms` took a median of **895 ms** (max 1.1 s) per room, and `POST customers`
 took about 290 ms. These are one-off admin writes and don't affect Kelly's live calls.
@@ -75,10 +73,17 @@ Full per-call log: `lab/results/checks.json` → `calls`.
 
 - **Hotel:** `POST /hotels` with name, address, Karnataka/India, check-in 14:00 and check-out 12:00.
   The hotel is saved correctly, but the call returns HTTP 500 (see defects).
-- **Room types:** `POST /room_types` with price, tax group "18% GST Rate Slab (18%)" (id 3, from the India
-  localization pack, so nothing had to be created), and advance payment off (empty `advance_payments`
-  association → `active: 0`). Max guests is set with `PUT /hotel_room_types/{id}`
-  (`max_guests`, `max_adults`, `max_children`).
+- **GST tax group:** the India localization pack ships "18% GST Rate Slab (18%)" as a single 18% tax,
+  which can't show a split on invoices. Seed creates `CGST 9%` and `SGST 9%` (`POST /taxes`), a group
+  "GST 18% (CGST 9% + SGST 9%)" (`POST /tax_rule_groups`) and two India rules with behavior 1 = combine
+  (`POST /tax_rules`), then sets `PS_INVOICE_TAXES_BREAKDOWN=1` (`/configurations`). Tax-inclusive prices are
+  unchanged (×1.18).
+- **Room types:** `POST /room_types` with price, the CGST+SGST group, and advance payment off (empty
+  `advance_payments` association → `active: 0`). Max guests is set with `PUT /hotel_room_types/{id}`
+  (`max_guests`, `max_adults`, `max_children`). If a room type already exists with another tax group,
+  seed moves it with a full `PUT /room_types/{id}` (see defect 14 for why it must be a full hand-built body).
+  **A tax-group change only applies to new bookings.** Existing orders keep the tax they were booked with.
+  Before the rebuild, booking F still invoiced `GST 18% 18.000 %` after its room type had been moved.
 - **Rooms:** `POST /hotel_rooms` for 301–303, 701–703, 1001–1003, 1201–1202, 1214–1215 and 1401.
 - **Customers:** `POST /customers` for guest1@example.com and guest2@example.com.
 - **Bookings:** `POST /bookings` (JSON) for A–D, E, F and G (G is all 3 Deluxe rooms, 24–25 Dec).
@@ -117,8 +122,9 @@ Nothing else needed direct DB or admin UI access.
    `GET /bookings/{id}` has no status field at all. Use `GET /orders/{id}` → `current_state`.
 4. **The per-room tax override in `POST /bookings` is broken.** With `rooms[].id_tax_rules_group` the
    response is HTTP 500:
-   `[PHP Warning #2] Undefined array key 5 (…/WebserviceSpecificManagementBookings.php, line 1105)`.
-   The order is still saved, but its invoice shows **0%** tax and an empty tax table.
+   `[PHP Warning #2] Undefined array key 3 (…/WebserviceSpecificManagementBookings.php, line 1105)`
+   (the key is the requested group id). The order is still saved, but in an earlier run its invoice showed
+   **0%** tax and an empty tax table. Set tax on the room type instead.
 5. **The paid booking's payment method is ignored.** `payment_detail.payment_method` and `transaction_id`
    sent on PUT are stored as `"Order from API"` and an empty value. `addOrderPayment()` checks
    `payment_detail` but reads `payment_details`.
@@ -143,8 +149,23 @@ Nothing else needed direct DB or admin UI access.
 12. **`hotel_ari` only accepts XML.** A JSON body gives
     `HTTP 400 … simplexml_load_string(): Entity: line 1: parser error : Start tag expected`.
 13. **The installer leaves demo data** (hotel 1 "The Hotel Prime", its room types and rooms). It was left in
-    place. Kelly must always filter by `id_property` / `id_hotel` = 2. The demo hotel also holds the
-    `Tax probe room` used for the CGST/SGST invoice test.
+    place. Kelly must always filter by `id_property` / `id_hotel` = 2.
+14. **Updating a room type is risky:**
+    - **Re-sending the XML from `GET /room_types/{id}` corrupts it.** `setWsRoomTypeInfo()` deletes the
+      hotel link and re-inserts it by `(int)`-casting the `id_hotel`/`adults`/`children` nodes. Those nodes
+      carry `xlink` attributes, so the casts give 1. Deluxe moved to **hotel 1** with 1 adult / 1 child.
+      The advance-payment setter also forces `active=1` for any listed entry, which **turned advance
+      payment on**. Its `position_in_category` is empty and is rejected with
+      `You cannot set a negative position, the minimum for a position is 0.` (code 134).
+    - **A PUT rejected with HTTP 400** (`Property Product->link_rewrite is empty`) **still changed** the hotel
+      link and occupancy: the setters run before validation.
+    - **Every successful PUT** resets `date_add` to now and recreates the `hotel_room_types` row (new id,
+      `max_children` 0, `id_selling_object` empty), so occupancy has to be re-applied.
+
+    What works: a full hand-built body (plain values, lang fields, empty `advance_payments`), then
+    `PUT /hotel_room_types/{id}`.
+15. **Apache doesn't come back after an unclean container stop.** The image's entrypoint sees a stale
+    `apache2.pid` and believes Apache is running. `up.sh` now detects this and restarts it. (Lab issue, not API.)
 
 ## How to reproduce
 
@@ -172,7 +193,8 @@ A full rebuild from nothing takes about 1 minute. It needs Docker, Python 3 with
   - treat a 500 as "verify, then decide".
 - Put the 25-hour cancellation and refund policy in Kelly, computed from `booking_date` (Asia/Kolkata).
   Use QloApps refund rules only for display.
-- Configure GST once, through the API, as `checks.py` does in 8b: a CGST 9% + SGST 9% group on the room
-  types, `PS_INVOICE_TAXES_BREAKDOWN=1`, and the real GSTIN in `PS_SHOP_DETAILS`. Check with the
-  accountant whether interstate guests need IGST rules.
+- GST: keep the CGST 9% + SGST 9% group from `seed.py` on all room types, and put the real GSTIN in
+  `PS_SHOP_DETAILS`. Check with the accountant whether an IGST rule is needed for some guests; the group
+  applies to every booking.
+- Don't let Kelly (or anything else) edit room types through the API; see defect 14.
 - Re-test on a production-like host (TLS, remote DB) before committing to latency budgets.

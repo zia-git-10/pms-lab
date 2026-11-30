@@ -41,7 +41,8 @@ BOOKINGS = [
     ("F", "two", "Executive Suite", "2026-12-03", "2026-12-05", 1, (2, 0), "paid"),
     ("G", "one", "Deluxe Room", "2026-12-24", "2026-12-25", 3, (2, 0), None),  # all 3 Deluxe rooms
 ]
-GST_GROUP_PREFIX = "18% GST Rate Slab"
+GST_GROUP_NAME = "GST 18% (CGST 9% + SGST 9%)"
+SPLIT_TAXES = ("CGST 9%", "SGST 9%")
 
 api = Api()
 notes = []   # API quirks / workarounds -> REPORT.md
@@ -71,17 +72,31 @@ state = [s for s in api.get("states", display="full", **{"filter[id_country]": f
 inr = one("currencies", "currencies", iso_code="INR")
 
 print("Tax rule group")
+# Intra-state supply (Karnataka hotel): 18% GST = CGST 9% + SGST 9%. The India pack's
+# "18% GST Rate Slab" is a single 18% tax, so invoices can't show the split. Build a group
+# with two 9% taxes combined (behavior 1) and use it on every Grandview room type.
+taxes = {lang_value(t["name"]): t for t in api.get("taxes", display="full").get("taxes", [])}
+split_tax = {}
+for tname in SPLIT_TAXES:
+    t = taxes.get(tname)
+    if not t:
+        t = api.post_xml("taxes", "tax", {"rate": 9, "active": 1, "name": L(tname)})["tax"]
+        print(f"  + tax {tname} id={t['id']}")
+    split_tax[tname] = int(t["id"])
 groups = api.get("tax_rule_groups", display="full")["tax_rule_groups"]
-gst = next((g for g in groups if g["name"].startswith(GST_GROUP_PREFIX)), None)
-if gst:
-    print(f"  found '{gst['name']}' id={gst['id']}")
-else:
-    tax = api.post_xml("taxes", "tax", {"rate": 18, "active": 1, "name": L("GST 18%")})["tax"]
-    gst = api.post_xml("tax_rule_groups", "tax_rule_group", {"name": "18% GST Rate Slab (18%)", "active": 1})["tax_rule_group"]
-    api.post_xml("tax_rules", "tax_rule", {"id_tax_rules_group": gst["id"], "id_country": country["id"], "id_state": 0,
-                                           "id_tax": tax["id"], "behavior": 0, "zipcode_from": 0, "zipcode_to": 0})
-    note("info", f"created tax rule group '18% GST Rate Slab (18%)' id={gst['id']}")
+gst = next((g for g in groups if g["name"] == GST_GROUP_NAME), None)
+if not gst:
+    gst = api.post_xml("tax_rule_groups", "tax_rule_group", {"name": GST_GROUP_NAME, "active": 1})["tax_rule_group"]
+    print(f"  + group '{GST_GROUP_NAME}' id={gst['id']}")
+have_rules = {int(r["id_tax"]) for r in api.get("tax_rules", display="full",
+              **{"filter[id_tax_rules_group]": f"[{gst['id']}]"}).get("tax_rules", [])}
+for tname, tid in split_tax.items():
+    if tid not in have_rules:
+        api.post_xml("tax_rules", "tax_rule", {"id_tax_rules_group": gst["id"], "id_country": country["id"], "id_state": 0,
+                                               "zipcode_from": 0, "zipcode_to": 0, "id_tax": tid, "behavior": 1,
+                                               "description": tname})
 GST_ID = int(gst["id"])
+print(f"  using '{GST_GROUP_NAME}' id={GST_ID} (taxes {split_tax})")
 OS_CANCELED = int(api.get("configurations", display="full", **{"filter[name]": "[PS_OS_CANCELED]"})["configurations"][0]["value"])
 
 # ---------------------------------------------------------------- hotel
@@ -124,6 +139,15 @@ for k, v in SHOP_CFG.items():
     elif not cfg:
         api.post_xml("configurations", "configuration", {"name": k, "value": v})
         print(f"  {k} created")
+# one tax-details row per tax on invoices, so CGST and SGST show separately
+cfg = api.get("configurations", display="full", **{"filter[name]": "[PS_INVOICE_TAXES_BREAKDOWN]"}).get("configurations", [])
+if cfg and str(cfg[0]["value"]) != "1":
+    api.put_xml(f"configurations/{cfg[0]['id']}", "configuration",
+                {"id": cfg[0]["id"], "name": "PS_INVOICE_TAXES_BREAKDOWN", "value": 1})
+    print("  PS_INVOICE_TAXES_BREAKDOWN updated")
+elif not cfg:
+    api.post_xml("configurations", "configuration", {"name": "PS_INVOICE_TAXES_BREAKDOWN", "value": 1})
+    print("  PS_INVOICE_TAXES_BREAKDOWN created")
 
 # category chain of the hotel (room types must sit in it to show on the front office)
 cats, c = [], int(hotel["id_category"])
@@ -138,27 +162,36 @@ existing_rt = {lang_value(r["name"]): r for r in api.get("room_types", display="
 room_type_ids, room_ids = {}, {}
 for name, price, max_guests, numbers in ROOM_TYPES:
     rt = existing_rt.get(name)
+    slug = name.lower().replace(" ", "-")
+    fields = {
+        "id_hotel": HOTEL_ID, "adults": 2, "children": 0,
+        "name": L(name), "link_rewrite": L(slug), "description": L(name), "description_short": L(name),
+        "price": price, "id_tax_rules_group": GST_ID, "id_category_default": cats[0],
+        "active": 1, "show_at_front": 1, "available_for_order": 1, "show_price": 1,
+        "is_virtual": 1, "visibility": "both", "condition": "new", "minimal_quantity": 1,
+        "associations": {
+            "categories": {"_item": "category", "items": [{"id": x} for x in cats]},
+            # empty advance_payments association => advance payment disabled for this room type
+            "advance_payments": {"_item": "advance_payment", "items": []},
+        },
+    }
     if not rt:
-        slug = name.lower().replace(" ", "-")
-        rt = api.post_xml("room_types", "room_type", {
-            "id_hotel": HOTEL_ID, "adults": 2, "children": 0,
-            "name": L(name), "link_rewrite": L(slug), "description": L(name), "description_short": L(name),
-            "price": price, "id_tax_rules_group": GST_ID, "id_category_default": cats[0],
-            "active": 1, "show_at_front": 1, "available_for_order": 1, "show_price": 1,
-            "is_virtual": 1, "visibility": "both", "condition": "new", "minimal_quantity": 1,
-            "associations": {
-                "categories": {"_item": "category", "items": [{"id": x} for x in cats]},
-                # empty advance_payments association => advance payment disabled for this room type
-                "advance_payments": {"_item": "advance_payment", "items": []},
-            },
-        })["room_type"]
+        rt = api.post_xml("room_types", "room_type", fields)["room_type"]
         print(f"  + {name} id={rt['id']}")
+    elif int(rt["id_tax_rules_group"]) != GST_ID or float(rt["price"]) != price:
+        # Update with the full hand-built field set. Do NOT round-trip the XML from GET:
+        # Product::setWsRoomTypeInfo() re-reads the raw body and (int)-casts the xlink'd
+        # id_hotel/adults/children nodes to 1 (room type moves to hotel 1), and the
+        # advance_payments setter forces active=1 for any listed entry.
+        # The PUT recreates the htl_room_type row; occupancy is re-applied just below.
+        api.put_xml(f"room_types/{rt['id']}", "room_type", {"id": rt["id"], **fields})
+        print(f"  ~ {name} id={rt['id']}: tax group {rt['id_tax_rules_group']} -> {GST_ID}")
     rid = int(rt["id"])
     room_type_ids[name] = rid
     # occupancy lives in hotel_room_types (htl_room_type)
     hrt = one("hotel_room_types", "hotel_room_types", id_product=rid)
     want = {"adults": 2, "children": 0, "max_adults": max_guests, "max_children": max_guests - 1, "max_guests": max_guests}
-    if any(int(hrt[k]) != v for k, v in want.items()):
+    if any(int(hrt[k]) != v for k, v in want.items()) or int(hrt["id_hotel"]) != HOTEL_ID or not hrt["id_selling_object"]:
         api.put_xml(f"hotel_room_types/{hrt['id']}", "hotel_room_type", {
             "id": hrt["id"], "id_product": rid, "id_hotel": HOTEL_ID, "id_selling_object": hrt["id_selling_object"] or 1,
             "min_los": hrt["min_los"] or 1, "max_los": hrt["max_los"] or 0, **want})
