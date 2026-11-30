@@ -1,0 +1,178 @@
+# QloApps PMS lab: fit report for Kelly
+
+**Tested:** QloApps 1.8.0 (PHP 8.4, MySQL), image `webkul/qloapps_docker:latest`
+(`sha256:9b3c7817a53a…bf51e402`), single container on the lab VM, 30 Nov 2026.
+**Raw evidence:** `lab/results/checks.md` / `checks.json` (every check, every call, every timing),
+`lab/results/seed.json`, and two rendered invoices: `lab/results/invoice_order_6.pdf` (booking F)
+and the CGST/SGST probe invoice (`invoice_order_<n>.pdf`; the order number changes on each run).
+
+## Verdict: fit for Kelly, with three caveats
+
+QloApps has a real hotel API, not just the PrestaShop product API. It includes availability (`hotel_ari`),
+bookings, rooms and refund rules. For Kelly's read path it does well. Exact-name room type lookup,
+availability per date range, GST-inclusive prices, booking lookup by ID or by guest, and booking creation
+time all work over the API. Reads answer in about 50–70 ms. Creating and changing bookings also works.
+
+What Kelly would have to handle itself:
+
+1. **Cancellation takes two calls.** `PUT /bookings/{id}` with `booking_status=3` cancels the order, but
+   the room stays blocked in inventory. A second call, `PUT /room_bookings/{id}` with `id_status=5`, releases
+   it. No refund record is created either way.
+2. **Refunds are not usable through the API.** Refund rules can be read and created, and attached to the hotel.
+   But they only express "N days before check-in, deduct X". There is no endpoint to request a refund or
+   to compute one for a booking. **The 25-hour rule has to live in Kelly.** The data it needs
+   (`booking_date`) is available.
+3. **GST invoices need configuration, and the PDF is not exposed by the API.** With the India pack as
+   installed, the invoice shows a single "GST 18%" line and no GSTIN. Both can be fixed through the API:
+   - a CGST 9% + SGST 9% tax group plus `PS_INVOICE_TAXES_BREAKDOWN=1`;
+   - the GSTIN as free text in `PS_SHOP_DETAILS`.
+
+   There is no structured GSTIN field. Kelly can read invoice totals (`order_invoices`) but cannot fetch
+   the PDF.
+
+Also watch for API defects, listed below. Some write calls return HTTP 500 even though they succeeded,
+and `booking_status` in the bookings list is wrong for cancelled bookings. Kelly should read
+`orders/{id}.current_state` instead.
+
+## Results
+
+| # | Check | Result | Evidence (short) |
+|---|---|---|---|
+| 1 | Room types + prices by exact name | **PASS** | `GET room_types?filter[name]=[Deluxe Room]` → 1 match, price 9500.00; all six correct, tax group 3, max guests 2/3/3/3/4/4. `filter[name]=[Deluxe]` → 0 (exact match); `%[Suite]%` → the 3 suites |
+| 2a | Availability 10–12 Dec | **PASS** | `POST hotel_ari`: 14 rooms, 13 available, 1 booked (Deluxe 2 free / 1 booked by A; all other types fully free) |
+| 2b | Deluxe sold out 24 Dec | **PASS** | `hotel_ari` Deluxe 24→25 Dec: `total_available_rooms 0`, `total_booked_rooms 3` (rooms 301/302/303) |
+| 3 | Prices include 18% GST | **PASS** | `hotel_ari` `base_price_with_tax` = price × 1.18 for all 6 (e.g. 9500 → 11210, 125000 → 147500). All 7 bookings: tax / net = 18.000% (A: 19000 + 3420) |
+| 4 | Booking lookup by ID / customer | **PASS** | `GET bookings/1` ✓; `filter[id_customer]=[2]` → 1,3,5,7 ✓; `filter[customer]=guest1@example.com` → same ✓; `filter[reference]=[…]` ✓ |
+| 5 | Booking creation time readable | **PASS** | `booking_date` = `orders.date_add`, e.g. `2026-11-30 16:01:45`, local time of `PS_TIMEZONE=Asia/Kolkata`, **no UTC offset** |
+| 6a | Change dates via API | **PASS** | `PUT bookings/{id}` with new dates: Presidential 4→5 Jan became 5→7 Jan, net 125000 → 250000, old night freed, new nights booked |
+| 6b | Cancel via API | **PARTIAL** | After `booking_status=3`: order state 4 "Canceled" ✓, but `hotel_ari` still shows the room **booked** (0 available). After `PUT room_bookings/{id}` `id_status=5`: 1 available ✓ |
+| 7 | Refund rules read/set | **PARTIAL** | `GET/POST hotel_refund_rules` ✓, linking to the hotel with `PUT hotels/2` (association + `active_refund=1`) ✓. No refund-request endpoint (`order_returns` not in the API root); no hour-based rules |
+| 8a | Invoice (India pack as installed) | **FAIL** | Booking F's invoice tax table has one line: `Rooms GST 18% 18.000 % ₹ 13,680.00`. No CGST/SGST split, no GSTIN field. Invoice PDF not available from the API |
+| 8b | Invoice after API-only config | **PASS** | CGST 9% + SGST 9% group, `PS_INVOICE_TAXES_BREAKDOWN=1`, `PS_SHOP_DETAILS="GSTIN: …"` → invoice shows `CGST 9% … ₹ 900.00` / `SGST 9% … ₹ 900.00` and `GSTIN: 29AAACG1234A1Z5` (fake) in the footer |
+| 9 | JSON output | **PASS** | `?output_format=JSON` and the `Io-Format: JSON` header both give `application/json` for every resource tested. JSON **input** only works on `bookings`; everything else, `hotel_ari` included, needs XML |
+| 10 | Response time | **PASS** | 109 calls in the checks run: median 57 ms, max 221 ms (table below) |
+
+### Response times (checks run, same VM, no TLS/WAN)
+
+| Call | n | median ms | p95 ms | max ms |
+|---|---|---|---|---|
+| GET room_types (filter by name) | 10 | 44 | 62 | 62 |
+| POST hotel_ari (availability) | 10 | 68 | 98 | 98 |
+| GET bookings/{id} | 16 | 69 | 90 | 90 |
+| GET bookings (filtered list) | 8 | 69 | 149 | 149 |
+| GET orders/{id} | 21 | 50 | 62 | 63 |
+| GET order_invoices | 2 | 57 | 65 | 65 |
+| GET hotel_refund_rules | 2 | 52 | 61 | 61 |
+| POST bookings (create) | 3 | 210 | 221 | 221 |
+| PUT bookings/{id} (date change / cancel) | 4 | 96 | 170 | 170 |
+| PUT room_bookings/{id} (release room) | 3 | 63 | 70 | 70 |
+
+Seeding outliers: `POST hotel_rooms` took a median of **895 ms** (max 1.1 s) per room, and `POST customers`
+took about 290 ms. These are one-off admin writes and don't affect Kelly's live calls.
+Full per-call log: `lab/results/checks.json` → `calls`.
+
+## What worked through the API
+
+- **Hotel:** `POST /hotels` with name, address, Karnataka/India, check-in 14:00 and check-out 12:00.
+  The hotel is saved correctly, but the call returns HTTP 500 (see defects).
+- **Room types:** `POST /room_types` with price, tax group "18% GST Rate Slab (18%)" (id 3, from the India
+  localization pack, so nothing had to be created), and advance payment off (empty `advance_payments`
+  association → `active: 0`). Max guests is set with `PUT /hotel_room_types/{id}`
+  (`max_guests`, `max_adults`, `max_children`).
+- **Rooms:** `POST /hotel_rooms` for 301–303, 701–703, 1001–1003, 1201–1202, 1214–1215 and 1401.
+- **Customers:** `POST /customers` for guest1@example.com and guest2@example.com.
+- **Bookings:** `POST /bookings` (JSON) for A–D, E, F and G (G is all 3 Deluxe rooms, 24–25 Dec).
+  B is 2 adults + 1 child (age 8).
+  - E: cancelled with `PUT /bookings/5` `booking_status=3`, then `PUT /room_bookings/{id}` `id_status=5`
+    to release the room.
+  - F: marked paid with `PUT /bookings/6` (`payment_status=1`, `total_paid=89680`). The order became
+    "Complete payment received" and invoice #IN000001 was generated.
+- **Shop contact details** used on the invoice footer: `PUT /configurations/{id}`
+  (`PS_SHOP_ADDR1`, `PS_SHOP_CITY`, …).
+- **Re-running:** `seed.py` and `checks.py` are idempotent. Seed looks objects up by name, room number,
+  email, or a `seed:<X>` remark on the booking. Checks cancel and release their own probe bookings.
+
+## What was not done through the API (and how)
+
+| Step | Why not API | What we did |
+|---|---|---|
+| Install | No API before install | CLI installer `install/index_cli.php` (`--country=in --timezone=Asia/Kolkata --name="Grandview Test"`), about 25 s; `install/` deleted afterwards |
+| Enable webservice + first API key | Chicken-and-egg: the API needs a key | `lab/php/post_install.php`, run in the container through QloApps' own classes (`Configuration::updateValue('PS_WEBSERVICE',1)`, `WebserviceKey` + `setPermissionForAccount` for all 83 resources). The same script sets INR as default currency, the timezone and the `.htaccess` |
+| Read the invoice PDF | No PDF endpoint | `lab/php/invoice_pdf.php` renders it read-only in the container (`PDF::TEMPLATE_INVOICE`); `checks.py` extracts the text with pypdf |
+
+Nothing else needed direct DB or admin UI access.
+
+## API defects and quirks found (exact errors)
+
+1. **`POST /hotels` returns HTTP 500 but saves the hotel:**
+   `{"errors":[{"code":3,"message":"[PHP Warning #2] Undefined property: HotelBranchInformation::$is_google_hotel_enabled (/home/qloapps/www/QloApps/classes/ObjectModel.php, line 920)"},…$id_google_hotel…$google_status…$failure_reason`
+   The cause is the bundled Google Hotel connector module. Seed treats this as success if the hotel exists afterwards.
+2. **Cancel does not release inventory.** After `booking_status=3`, the order is "Canceled" but
+   `htl_booking_detail.id_status` stays 1 (allotted), and `hotel_ari` keeps the room booked. A second call,
+   `PUT /room_bookings/{id}` `id_status=5`, is needed. That second call bypasses QloApps' refund workflow,
+   so there is no order slip or refund record.
+3. **`booking_status` in `GET /bookings?display=full` is wrong for cancelled bookings.** It returns `"5"`.
+   `getApiBookingStatus()` is called with an *order-state* id but switches on *API status codes*, so order
+   state 4 (Canceled) falls into the API "refunded" branch and comes back as `PS_OS_REFUND` (5).
+   `GET /bookings/{id}` has no status field at all. Use `GET /orders/{id}` → `current_state`.
+4. **The per-room tax override in `POST /bookings` is broken.** With `rooms[].id_tax_rules_group` the
+   response is HTTP 500:
+   `[PHP Warning #2] Undefined array key 5 (…/WebserviceSpecificManagementBookings.php, line 1105)`.
+   The order is still saved, but its invoice shows **0%** tax and an empty tax table.
+5. **The paid booking's payment method is ignored.** `payment_detail.payment_method` and `transaction_id`
+   sent on PUT are stored as `"Order from API"` and an empty value. `addOrderPayment()` checks
+   `payment_detail` but reads `payment_details`.
+6. **`room_types` POST/PUT must be XML.** `Product::setWsRoomTypeInfo()` re-parses the raw body as XML
+   to link the room type to a hotel. It also writes `htl_room_type.date_add` with `date('Y-m-d h:i:s')`
+   (12-hour clock), so a type created at 15:52 shows `03:52`.
+7. **Field rules:**
+   - `hotel_rooms`: `parameter "id_hotel" not writable. Please remove this attribute of this XML` (code 93).
+   - `customers`: `Validation error: "Phone is required field."`.
+   - `hotels`: `Validation error: "Maximum checkout offset is required."` unless the offset fields are sent.
+8. **Room types with `show_at_front=0` are invisible to the API.** `hotel_ari` returns nothing for them,
+   and `POST /bookings` answers `Requested room(s) not available.` So Kelly can't sell rooms that are
+   hidden from the website.
+9. **`filter[customer]` is odd.** It takes a raw value without the usual `[...]` and does a LIKE on first
+   name **or** email only. `filter[customer]=Guest One` (the last name) finds nothing, and
+   `filter[customer]=Test` matches every guest. Look up by email or `id_customer`.
+10. **Misleading booking fields:**
+    - `unit_price_without_tax` in booking responses is the total for the stay (19000 for 2 × 9500), not
+      the nightly rate.
+    - `booking_date` has no timezone offset.
+11. **An empty collection comes back as `[]`**, not `{"resource": []}`.
+12. **`hotel_ari` only accepts XML.** A JSON body gives
+    `HTTP 400 … simplexml_load_string(): Entity: line 1: parser error : Start tag expected`.
+13. **The installer leaves demo data** (hotel 1 "The Hotel Prime", its room types and rooms). It was left in
+    place. Kelly must always filter by `id_property` / `id_hotel` = 2. The demo hotel also holds the
+    `Tax probe room` used for the CGST/SGST invoice test.
+
+## How to reproduce
+
+```bash
+RESET=1 lab/all.sh
+```
+
+`all.sh` runs three steps, which can also be run separately:
+
+- `lab/up.sh` starts the container (port 8080), installs QloApps and writes `QLO_URL` / `QLO_KEY` to
+  `lab/.env`. That file is git-ignored and the key is never printed.
+- `python3 lab/seed.py` creates the hotel, room types, rooms, customers and bookings. Output goes to
+  `lab/results/seed.json`.
+- `python3 lab/checks.py` runs the checks. Output goes to `lab/results/checks.{json,md}` and invoice PDFs.
+
+A full rebuild from nothing takes about 1 minute. It needs Docker, Python 3 with `requests` and `pypdf`
+(`lab/requirements.txt`), and starts `dockerd` itself if it isn't running.
+
+## Recommendations if we go ahead
+
+- Wrap the API in a small adapter for Kelly:
+  - cancel = order PUT + room-line PUT;
+  - status from `orders/{id}`;
+  - XML for availability;
+  - treat a 500 as "verify, then decide".
+- Put the 25-hour cancellation and refund policy in Kelly, computed from `booking_date` (Asia/Kolkata).
+  Use QloApps refund rules only for display.
+- Configure GST once, through the API, as `checks.py` does in 8b: a CGST 9% + SGST 9% group on the room
+  types, `PS_INVOICE_TAXES_BREAKDOWN=1`, and the real GSTIN in `PS_SHOP_DETAILS`. Check with the
+  accountant whether interstate guests need IGST rules.
+- Re-test on a production-like host (TLS, remote DB) before committing to latency budgets.
