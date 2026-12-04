@@ -134,3 +134,14 @@ def lang_value(v, id_lang=1):
 def xml_text(xml, tag):
     el = ET.fromstring(xml).find(".//" + tag)
     return el.text if el is not None else None
+
+
+def kelly_adapter():
+    """The Kelly QloApps adapter (kelly/qloapps_adapter.py), configured from lab/.env."""
+    import sys
+    sys.path.insert(0, str(LAB.parent / "kelly"))
+    from qloapps_adapter import QloAppsAdapter
+    env = load_env()
+    s = requests.Session()
+    s.trust_env = False  # local container: never go through a proxy
+    return QloAppsAdapter(env["QLO_URL"], env["QLO_KEY"], session=s)

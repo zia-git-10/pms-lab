@@ -103,7 +103,13 @@ dx -e QLO_KEY="$QLO_KEY" "$NAME" php /tmp/post_install.php
 docker exec "$NAME" rm -f /tmp/post_install.php
 
 # --- smoke test (key is sent via header, never printed) ------------------------
-code=$(curl -s -o /dev/null -w '%{http_code}' -u "${QLO_KEY}:" "$QLO_URL/api/?output_format=JSON")
+# Right after a container (re)start MySQL can still be recovering and the API
+# answers 500 for a few seconds, so retry for up to a minute.
+for _ in $(seq 1 30); do
+  code=$(curl -s -o /dev/null -w '%{http_code}' -u "${QLO_KEY}:" "$QLO_URL/api/?output_format=JSON")
+  [ "$code" = "200" ] && break
+  sleep 2
+done
 log "API smoke test: HTTP $code"
 [ "$code" = "200" ] || { log "webservice not answering"; exit 1; }
 log "ready: QLO_URL=$QLO_URL (key in lab/.env)"

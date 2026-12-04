@@ -9,7 +9,7 @@ import json
 import secrets
 import sys
 
-from qlo import LAB, Api, ApiError, lang_value
+from qlo import LAB, Api, ApiError, kelly_adapter, lang_value
 
 HOTEL = {
     "name": "Grandview Test",
@@ -45,6 +45,7 @@ GST_GROUP_NAME = "GST 18% (CGST 9% + SGST 9%)"
 SPLIT_TAXES = ("CGST 9%", "SGST 9%")
 
 api = Api()
+kelly = kelly_adapter()
 notes = []   # API quirks / workarounds -> REPORT.md
 
 
@@ -97,7 +98,6 @@ for tname, tid in split_tax.items():
                                                "description": tname})
 GST_ID = int(gst["id"])
 print(f"  using '{GST_GROUP_NAME}' id={GST_ID} (taxes {split_tax})")
-OS_CANCELED = int(api.get("configurations", display="full", **{"filter[name]": "[PS_OS_CANCELED]"})["configurations"][0]["value"])
 
 # ---------------------------------------------------------------- hotel
 print("Hotel")
@@ -257,22 +257,16 @@ for key, ck, rt_name, cin, cout, n, occ, action in BOOKINGS:
             continue
     bid = int(b["id"])
     full = api.get("bookings", display="full", **{"filter[id_order]": f"[{bid}]"})["bookings"][0]
-    # bookings list `booking_status` is unreliable (see REPORT.md), use the order's real state
-    state = int(api.get(f"orders/{bid}")["order"]["current_state"])
-    if action == "cancel" and state != OS_CANCELED:
-        try:
-            api.put_json(f"bookings/{bid}", booking_body(cust, rt_name, cin, cout, n, occ, {"id": bid, "booking_status": 3}))
-            print(f"  ~ {key}: cancelled via PUT bookings/{bid} (booking_status=3)")
-        except ApiError as e:
-            note("error", f"cancel {key} failed: HTTP {e.status} {e.body[:300]}")
     if action == "cancel":
-        # Order-level cancel leaves the room line allotted (inventory stays blocked).
-        # Workaround: also set the room line status to 5 (cancelled) via room_bookings.
-        for rb in api.get("room_bookings", display="full", **{"filter[id_order]": f"[{bid}]"}).get("bookings", []):
-            if int(rb["id_status"]) != 5:
-                api.put_xml(f"room_bookings/{rb['id']}", "booking",
-                            {**{k: v for k, v in rb.items() if k not in ("date_add", "date_upd")}, "id_status": 5})
-                print(f"  ~ {key}: room line {rb['id']} set to cancelled via PUT room_bookings (frees inventory)")
+        # Plain PUT booking_status=3 leaves the rooms blocked; the Kelly adapter also
+        # releases each room line and verifies (kelly/qloapps_adapter.py).
+        try:
+            r = kelly.cancel_booking(bid)
+            if not r.already_cancelled:
+                print(f"  ~ {key}: cancelled via Kelly adapter (order cancelled now: {r.order_cancelled_now}, "
+                      f"room lines released: {r.released_room_lines})")
+        except Exception as e:
+            note("error", f"cancel {key} failed: {e}")
     if action == "paid" and float(full["associations"]["price_details"]["total_paid"] or 0) <= 0:
         total = float(full["associations"]["price_details"]["total_price_without_tax"]) + \
             sum(float(rt["total_tax"]) for rt in full["associations"]["room_types"])

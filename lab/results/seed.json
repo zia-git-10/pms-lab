@@ -135,7 +135,12 @@
       "action": null
     }
   },
-  "notes": [],
+  "notes": [
+    {
+      "kind": "api-defect",
+      "msg": "POST hotels returned HTTP 500 but saved the hotel: {\"errors\":[{\"code\":3,\"message\":\"[PHP Warning #2] Undefined property: HotelBranchInformation::$is_google_hotel_enabled (\\/home\\/qloapps\\/www\\/QloApps\\/classes\\/ObjectModel.php, line 920)\"},{\"code\":3,\"message\":\"[PHP Warnin"
+    }
+  ],
   "calls": [
     {
       "method": "GET",
@@ -144,7 +149,7 @@
         "display": "[id]"
       },
       "status": 200,
-      "ms": 60.4
+      "ms": 87.2
     },
     {
       "method": "GET",
@@ -154,7 +159,7 @@
         "filter[iso_code]": "[IN]"
       },
       "status": 200,
-      "ms": 39.0
+      "ms": 70.3
     },
     {
       "method": "GET",
@@ -164,7 +169,7 @@
         "filter[id_country]": "[110]"
       },
       "status": 200,
-      "ms": 43.4
+      "ms": 72.4
     },
     {
       "method": "GET",
@@ -174,7 +179,7 @@
         "filter[iso_code]": "[INR]"
       },
       "status": 200,
-      "ms": 44.9
+      "ms": 49.5
     },
     {
       "method": "GET",
@@ -183,7 +188,21 @@
         "display": "full"
       },
       "status": 200,
-      "ms": 60.5
+      "ms": 50.2
+    },
+    {
+      "method": "POST",
+      "path": "taxes",
+      "params": {},
+      "status": 201,
+      "ms": 54.0
+    },
+    {
+      "method": "POST",
+      "path": "taxes",
+      "params": {},
+      "status": 201,
+      "ms": 65.0
     },
     {
       "method": "GET",
@@ -192,7 +211,14 @@
         "display": "full"
       },
       "status": 200,
-      "ms": 44.0
+      "ms": 53.7
+    },
+    {
+      "method": "POST",
+      "path": "tax_rule_groups",
+      "params": {},
+      "status": 201,
+      "ms": 62.7
     },
     {
       "method": "GET",
@@ -202,17 +228,21 @@
         "filter[id_tax_rules_group]": "[5]"
       },
       "status": 200,
-      "ms": 48.0
+      "ms": 54.0
     },
     {
-      "method": "GET",
-      "path": "configurations",
-      "params": {
-        "display": "full",
-        "filter[name]": "[PS_OS_CANCELED]"
-      },
-      "status": 200,
-      "ms": 53.0
+      "method": "POST",
+      "path": "tax_rules",
+      "params": {},
+      "status": 201,
+      "ms": 60.1
+    },
+    {
+      "method": "POST",
+      "path": "tax_rules",
+      "params": {},
+      "status": 201,
+      "ms": 51.2
     },
     {
       "method": "GET",
@@ -221,7 +251,23 @@
         "display": "full"
       },
       "status": 200,
-      "ms": 63.8
+      "ms": 90.2
+    },
+    {
+      "method": "POST",
+      "path": "hotels",
+      "params": {},
+      "status": 500,
+      "ms": 224.9
+    },
+    {
+      "method": "GET",
+      "path": "hotels",
+      "params": {
+        "display": "full"
+      },
+      "status": 200,
+      "ms": 87.2
     },
     {
       "method": "GET",
@@ -231,7 +277,7 @@
         "filter[name]": "[PS_SHOP_NAME]"
       },
       "status": 200,
-      "ms": 43.5
+      "ms": 56.5
     },
     {
       "method": "GET",
@@ -241,7 +287,14 @@
         "filter[name]": "[PS_SHOP_ADDR1]"
       },
       "status": 200,
-      "ms": 41.7
+      "ms": 58.4
+    },
+    {
+      "method": "PUT",
+      "path": "configurations/346",
+      "params": {},
+      "status": 200,
+      "ms": 67.1
     },
     {
       "method": "GET",
@@ -251,7 +304,14 @@
         "filter[name]": "[PS_SHOP_ADDR2]"
       },
       "status": 200,
-      "ms": 50.0
+      "ms": 47.5
+    },
+    {
+      "method": "POST",
+      "path": "configurations",
+      "params": {},
+      "status": 201,
+      "ms": 66.5
     },
     {
       "method": "GET",
@@ -261,7 +321,14 @@
         "filter[name]": "[PS_SHOP_CODE]"
       },
       "status": 200,
-      "ms": 40.3
+      "ms": 54.3
+    },
+    {
+      "method": "POST",
+      "path": "configurations",
+      "params": {},
+      "status": 201,
+      "ms": 62.9
     },
     {
       "method": "GET",
@@ -271,7 +338,14 @@
         "filter[name]": "[PS_SHOP_CITY]"
       },
       "status": 200,
-      "ms": 41.8
+      "ms": 48.4
+    },
+    {
+      "method": "POST",
+      "path": "configurations",
+      "params": {},
+      "status": 201,
+      "ms": 51.0
     },
     {
       "method": "GET",
@@ -281,7 +355,14 @@
         "filter[name]": "[PS_SHOP_COUNTRY_ID]"
       },
       "status": 200,
-      "ms": 47.6
+      "ms": 61.0
+    },
+    {
+      "method": "POST",
+      "path": "configurations",
+      "params": {},
+      "status": 201,
+      "ms": 63.3
     },
     {
       "method": "GET",
@@ -291,7 +372,14 @@
         "filter[name]": "[PS_SHOP_STATE_ID]"
       },
       "status": 200,
-      "ms": 33.4
+      "ms": 69.1
+    },
+    {
+      "method": "POST",
+      "path": "configurations",
+      "params": {},
+      "status": 201,
+      "ms": 59.4
     },
     {
       "method": "GET",
@@ -301,7 +389,14 @@
         "filter[name]": "[PS_SHOP_PHONE]"
       },
       "status": 200,
-      "ms": 55.9
+      "ms": 51.8
+    },
+    {
+      "method": "PUT",
+      "path": "configurations/347",
+      "params": {},
+      "status": 200,
+      "ms": 83.5
     },
     {
       "method": "GET",
@@ -311,7 +406,14 @@
         "filter[name]": "[PS_SHOP_EMAIL]"
       },
       "status": 200,
-      "ms": 40.3
+      "ms": 63.2
+    },
+    {
+      "method": "PUT",
+      "path": "configurations/266",
+      "params": {},
+      "status": 200,
+      "ms": 56.4
     },
     {
       "method": "GET",
@@ -321,49 +423,56 @@
         "filter[name]": "[PS_INVOICE_TAXES_BREAKDOWN]"
       },
       "status": 200,
-      "ms": 34.5
+      "ms": 55.0
+    },
+    {
+      "method": "POST",
+      "path": "configurations",
+      "params": {},
+      "status": 201,
+      "ms": 60.4
     },
     {
       "method": "GET",
-      "path": "categories/16",
+      "path": "categories/15",
       "params": {},
       "status": 200,
-      "ms": 36.0
+      "ms": 60.9
     },
     {
       "method": "GET",
       "path": "categories/14",
       "params": {},
       "status": 200,
-      "ms": 31.5
+      "ms": 69.3
     },
     {
       "method": "GET",
       "path": "categories/13",
       "params": {},
       "status": 200,
-      "ms": 30.3
+      "ms": 66.6
     },
     {
       "method": "GET",
       "path": "categories/5",
       "params": {},
       "status": 200,
-      "ms": 32.3
+      "ms": 74.0
     },
     {
       "method": "GET",
       "path": "categories/3",
       "params": {},
       "status": 200,
-      "ms": 36.3
+      "ms": 51.8
     },
     {
       "method": "GET",
       "path": "categories/2",
       "params": {},
       "status": 200,
-      "ms": 32.3
+      "ms": 52.4
     },
     {
       "method": "GET",
@@ -372,7 +481,14 @@
         "display": "full"
       },
       "status": 200,
-      "ms": 56.9
+      "ms": 95.1
+    },
+    {
+      "method": "POST",
+      "path": "room_types",
+      "params": {},
+      "status": 201,
+      "ms": 121.9
     },
     {
       "method": "GET",
@@ -382,7 +498,14 @@
         "filter[id_product]": "[11]"
       },
       "status": 200,
-      "ms": 31.5
+      "ms": 54.6
+    },
+    {
+      "method": "PUT",
+      "path": "hotel_room_types/5",
+      "params": {},
+      "status": 200,
+      "ms": 86.1
     },
     {
       "method": "GET",
@@ -392,7 +515,35 @@
         "filter[id_product]": "[11]"
       },
       "status": 200,
-      "ms": 35.0
+      "ms": 63.6
+    },
+    {
+      "method": "POST",
+      "path": "hotel_rooms",
+      "params": {},
+      "status": 201,
+      "ms": 1415.0
+    },
+    {
+      "method": "POST",
+      "path": "hotel_rooms",
+      "params": {},
+      "status": 201,
+      "ms": 1669.2
+    },
+    {
+      "method": "POST",
+      "path": "hotel_rooms",
+      "params": {},
+      "status": 201,
+      "ms": 1323.7
+    },
+    {
+      "method": "POST",
+      "path": "room_types",
+      "params": {},
+      "status": 201,
+      "ms": 112.5
     },
     {
       "method": "GET",
@@ -402,7 +553,14 @@
         "filter[id_product]": "[12]"
       },
       "status": 200,
-      "ms": 40.3
+      "ms": 72.9
+    },
+    {
+      "method": "PUT",
+      "path": "hotel_room_types/6",
+      "params": {},
+      "status": 200,
+      "ms": 83.9
     },
     {
       "method": "GET",
@@ -412,7 +570,35 @@
         "filter[id_product]": "[12]"
       },
       "status": 200,
-      "ms": 42.4
+      "ms": 74.3
+    },
+    {
+      "method": "POST",
+      "path": "hotel_rooms",
+      "params": {},
+      "status": 201,
+      "ms": 1155.6
+    },
+    {
+      "method": "POST",
+      "path": "hotel_rooms",
+      "params": {},
+      "status": 201,
+      "ms": 1231.0
+    },
+    {
+      "method": "POST",
+      "path": "hotel_rooms",
+      "params": {},
+      "status": 201,
+      "ms": 1237.1
+    },
+    {
+      "method": "POST",
+      "path": "room_types",
+      "params": {},
+      "status": 201,
+      "ms": 122.2
     },
     {
       "method": "GET",
@@ -422,7 +608,14 @@
         "filter[id_product]": "[13]"
       },
       "status": 200,
-      "ms": 41.2
+      "ms": 53.8
+    },
+    {
+      "method": "PUT",
+      "path": "hotel_room_types/7",
+      "params": {},
+      "status": 200,
+      "ms": 60.0
     },
     {
       "method": "GET",
@@ -432,7 +625,35 @@
         "filter[id_product]": "[13]"
       },
       "status": 200,
-      "ms": 37.2
+      "ms": 48.5
+    },
+    {
+      "method": "POST",
+      "path": "hotel_rooms",
+      "params": {},
+      "status": 201,
+      "ms": 1026.3
+    },
+    {
+      "method": "POST",
+      "path": "hotel_rooms",
+      "params": {},
+      "status": 201,
+      "ms": 1204.6
+    },
+    {
+      "method": "POST",
+      "path": "hotel_rooms",
+      "params": {},
+      "status": 201,
+      "ms": 1108.0
+    },
+    {
+      "method": "POST",
+      "path": "room_types",
+      "params": {},
+      "status": 201,
+      "ms": 107.5
     },
     {
       "method": "GET",
@@ -442,7 +663,14 @@
         "filter[id_product]": "[14]"
       },
       "status": 200,
-      "ms": 39.8
+      "ms": 68.5
+    },
+    {
+      "method": "PUT",
+      "path": "hotel_room_types/8",
+      "params": {},
+      "status": 200,
+      "ms": 54.2
     },
     {
       "method": "GET",
@@ -452,7 +680,28 @@
         "filter[id_product]": "[14]"
       },
       "status": 200,
-      "ms": 43.3
+      "ms": 44.5
+    },
+    {
+      "method": "POST",
+      "path": "hotel_rooms",
+      "params": {},
+      "status": 201,
+      "ms": 982.2
+    },
+    {
+      "method": "POST",
+      "path": "hotel_rooms",
+      "params": {},
+      "status": 201,
+      "ms": 1195.6
+    },
+    {
+      "method": "POST",
+      "path": "room_types",
+      "params": {},
+      "status": 201,
+      "ms": 115.0
     },
     {
       "method": "GET",
@@ -462,7 +711,14 @@
         "filter[id_product]": "[15]"
       },
       "status": 200,
-      "ms": 34.6
+      "ms": 49.6
+    },
+    {
+      "method": "PUT",
+      "path": "hotel_room_types/9",
+      "params": {},
+      "status": 200,
+      "ms": 71.8
     },
     {
       "method": "GET",
@@ -472,7 +728,28 @@
         "filter[id_product]": "[15]"
       },
       "status": 200,
-      "ms": 43.3
+      "ms": 43.0
+    },
+    {
+      "method": "POST",
+      "path": "hotel_rooms",
+      "params": {},
+      "status": 201,
+      "ms": 1075.4
+    },
+    {
+      "method": "POST",
+      "path": "hotel_rooms",
+      "params": {},
+      "status": 201,
+      "ms": 1333.5
+    },
+    {
+      "method": "POST",
+      "path": "room_types",
+      "params": {},
+      "status": 201,
+      "ms": 102.1
     },
     {
       "method": "GET",
@@ -482,7 +759,14 @@
         "filter[id_product]": "[16]"
       },
       "status": 200,
-      "ms": 54.4
+      "ms": 50.7
+    },
+    {
+      "method": "PUT",
+      "path": "hotel_room_types/10",
+      "params": {},
+      "status": 200,
+      "ms": 62.4
     },
     {
       "method": "GET",
@@ -492,7 +776,14 @@
         "filter[id_product]": "[16]"
       },
       "status": 200,
-      "ms": 44.0
+      "ms": 44.6
+    },
+    {
+      "method": "POST",
+      "path": "hotel_rooms",
+      "params": {},
+      "status": 201,
+      "ms": 1085.2
     },
     {
       "method": "GET",
@@ -502,7 +793,14 @@
         "filter[email]": "[guest1@example.com]"
       },
       "status": 200,
-      "ms": 46.6
+      "ms": 66.7
+    },
+    {
+      "method": "POST",
+      "path": "customers",
+      "params": {},
+      "status": 201,
+      "ms": 338.5
     },
     {
       "method": "GET",
@@ -512,7 +810,14 @@
         "filter[email]": "[guest2@example.com]"
       },
       "status": 200,
-      "ms": 51.8
+      "ms": 56.2
+    },
+    {
+      "method": "POST",
+      "path": "customers",
+      "params": {},
+      "status": 201,
+      "ms": 292.6
     },
     {
       "method": "GET",
@@ -522,7 +827,14 @@
         "filter[id_property]": "[2]"
       },
       "status": 200,
-      "ms": 107.7
+      "ms": 92.5
+    },
+    {
+      "method": "POST",
+      "path": "bookings",
+      "params": {},
+      "status": 200,
+      "ms": 389.9
     },
     {
       "method": "GET",
@@ -532,14 +844,14 @@
         "filter[id_order]": "[1]"
       },
       "status": 200,
-      "ms": 58.1
+      "ms": 95.4
     },
     {
-      "method": "GET",
-      "path": "orders/1",
+      "method": "POST",
+      "path": "bookings",
       "params": {},
       "status": 200,
-      "ms": 61.7
+      "ms": 239.7
     },
     {
       "method": "GET",
@@ -549,14 +861,14 @@
         "filter[id_order]": "[2]"
       },
       "status": 200,
-      "ms": 60.6
+      "ms": 88.6
     },
     {
-      "method": "GET",
-      "path": "orders/2",
+      "method": "POST",
+      "path": "bookings",
       "params": {},
       "status": 200,
-      "ms": 61.9
+      "ms": 296.0
     },
     {
       "method": "GET",
@@ -566,14 +878,14 @@
         "filter[id_order]": "[3]"
       },
       "status": 200,
-      "ms": 57.7
+      "ms": 115.3
     },
     {
-      "method": "GET",
-      "path": "orders/3",
+      "method": "POST",
+      "path": "bookings",
       "params": {},
       "status": 200,
-      "ms": 38.4
+      "ms": 242.3
     },
     {
       "method": "GET",
@@ -583,14 +895,14 @@
         "filter[id_order]": "[4]"
       },
       "status": 200,
-      "ms": 70.4
+      "ms": 71.4
     },
     {
-      "method": "GET",
-      "path": "orders/4",
+      "method": "POST",
+      "path": "bookings",
       "params": {},
       "status": 200,
-      "ms": 58.1
+      "ms": 337.0
     },
     {
       "method": "GET",
@@ -600,24 +912,14 @@
         "filter[id_order]": "[5]"
       },
       "status": 200,
-      "ms": 61.4
+      "ms": 86.1
     },
     {
-      "method": "GET",
-      "path": "orders/5",
+      "method": "POST",
+      "path": "bookings",
       "params": {},
       "status": 200,
-      "ms": 43.1
-    },
-    {
-      "method": "GET",
-      "path": "room_bookings",
-      "params": {
-        "display": "full",
-        "filter[id_order]": "[5]"
-      },
-      "status": 200,
-      "ms": 52.7
+      "ms": 259.5
     },
     {
       "method": "GET",
@@ -627,14 +929,21 @@
         "filter[id_order]": "[6]"
       },
       "status": 200,
-      "ms": 75.1
+      "ms": 76.8
     },
     {
-      "method": "GET",
-      "path": "orders/6",
+      "method": "PUT",
+      "path": "bookings/6",
       "params": {},
       "status": 200,
-      "ms": 65.5
+      "ms": 130.6
+    },
+    {
+      "method": "POST",
+      "path": "bookings",
+      "params": {},
+      "status": 200,
+      "ms": 425.1
     },
     {
       "method": "GET",
@@ -644,14 +953,7 @@
         "filter[id_order]": "[7]"
       },
       "status": 200,
-      "ms": 70.1
-    },
-    {
-      "method": "GET",
-      "path": "orders/7",
-      "params": {},
-      "status": 200,
-      "ms": 59.1
+      "ms": 76.9
     }
   ]
 }
