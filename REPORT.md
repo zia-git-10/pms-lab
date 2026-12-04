@@ -14,9 +14,11 @@ time all work over the API. Reads answer in about 50–70 ms. Creating and chang
 
 What Kelly would have to handle itself:
 
-1. **Cancellation takes two calls.** `PUT /bookings/{id}` with `booking_status=3` cancels the order, but
-   the room stays blocked in inventory. A second call, `PUT /room_bookings/{id}` with `id_status=5`, releases
-   it. No refund record is created either way.
+1. **Cancellation takes two calls; the Kelly adapter now does both.** `PUT /bookings/{id}` with
+   `booking_status=3` cancels the order, but the room stays blocked in inventory. A second call,
+   `PUT /room_bookings/{id}` with `id_status=5`, releases it. `kelly/qloapps_adapter.py`
+   (`QloAppsAdapter.cancel_booking`) wraps both and verifies them (check 6c, see "Kelly adapter" below).
+   No refund record is created either way.
 2. **Refunds are not usable through the API.** Refund rules can be read and created, and attached to the hotel.
    But they only express "N days before check-in, deduct X". There is no endpoint to request a refund or
    to compute one for a booking. **The 25-hour rule has to live in Kelly.** The data it needs
@@ -42,13 +44,14 @@ and `booking_status` in the bookings list is wrong for cancelled bookings. Kelly
 | 4 | Booking lookup by ID / customer | **PASS** | `GET bookings/1` ✓; `filter[id_customer]=[2]` → 1,3,5,7 ✓; `filter[customer]=guest1@example.com` → same ✓; `filter[reference]=[…]` ✓ |
 | 5 | Booking creation time readable | **PASS** | `booking_date` = `orders.date_add`, e.g. `2026-11-30 16:01:45`, local time of `PS_TIMEZONE=Asia/Kolkata`, **no UTC offset** |
 | 6a | Change dates via API | **PASS** | `PUT bookings/{id}` with new dates: Presidential 4→5 Jan became 5→7 Jan, net 125000 → 250000, old night freed, new nights booked |
-| 6b | Cancel via API | **PARTIAL** | After `booking_status=3`: order state 4 "Canceled" ✓, but `hotel_ari` still shows the room **booked** (0 available). After `PUT room_bookings/{id}` `id_status=5`: 1 available ✓ |
+| 6b | Cancel via raw API | **PARTIAL** | After `booking_status=3`: order state 4 "Canceled" ✓, but `hotel_ari` still shows the room **booked** (0 available). The adapter then releases the room line → 1 available ✓ |
+| 6c | Cancel via Kelly adapter | **PASS** | `cancel_booking(id)` on a fresh Presidential booking: order state 4, room line released, `hotel_ari` 0 → 1 available, `is_cancelled` true, second call is a no-op. About 0.4 s (around 8 API calls, incl. verification) |
 | 7 | Refund rules read/set | **PARTIAL** | `GET/POST hotel_refund_rules` ✓, linking to the hotel with `PUT hotels/2` (association + `active_refund=1`) ✓. No refund-request endpoint (`order_returns` not in the API root); no hour-based rules |
 | 8a | Invoice shows CGST + SGST split | **PASS** | Booking F (Executive Suite, ₹76,000 net), tax details: `CGST 9% 9.000 % ₹ 6,840.00` / `SGST 9% 9.000 % ₹ 6,840.00`. Invoice PDF is not available from the API (rendered in the container) |
 | 8b | Invoice shows hotel GSTIN | **PARTIAL** | No GSTIN field on hotel or shop; none on the invoice by default. After `PS_SHOP_DETAILS="GSTIN: 29AAACG1234A1Z5"` (fake) via `PUT /configurations`, the footer shows it. Free text, shop-wide, not per hotel |
 | 8c | Per-room tax override in `POST /bookings` | **FAIL** | `rooms[].id_tax_rules_group` → HTTP 500 `Undefined array key 3 (…WebserviceSpecificManagementBookings.php, line 1105)`, order saved anyway (defect 4) |
 | 9 | JSON output | **PASS** | `?output_format=JSON` and the `Io-Format: JSON` header both give `application/json` for every resource tested. JSON **input** only works on `bookings`; everything else, `hotel_ari` included, needs XML |
-| 10 | Response time | **PASS** | 98 calls in the checks run: median 57 ms, max 218 ms (table below) |
+| 10 | Response time | **PASS** | 95 calls in the checks run: median 62 ms, max 250 ms (table below) |
 
 ### Response times (checks run, same VM, no TLS/WAN)
 
@@ -114,8 +117,8 @@ Nothing else needed direct DB or admin UI access.
    The cause is the bundled Google Hotel connector module. Seed treats this as success if the hotel exists afterwards.
 2. **Cancel does not release inventory.** After `booking_status=3`, the order is "Canceled" but
    `htl_booking_detail.id_status` stays 1 (allotted), and `hotel_ari` keeps the room booked. A second call,
-   `PUT /room_bookings/{id}` `id_status=5`, is needed. That second call bypasses QloApps' refund workflow,
-   so there is no order slip or refund record.
+   `PUT /room_bookings/{id}` `id_status=5`, is needed; `kelly/qloapps_adapter.py` does both. That second
+   call bypasses QloApps' refund workflow, so there is no order slip or refund record.
 3. **`booking_status` in `GET /bookings?display=full` is wrong for cancelled bookings.** It returns `"5"`.
    `getApiBookingStatus()` is called with an *order-state* id but switches on *API status codes*, so order
    state 4 (Canceled) falls into the API "refunded" branch and comes back as `PS_OS_REFUND` (5).
@@ -167,6 +170,42 @@ Nothing else needed direct DB or admin UI access.
 15. **Apache doesn't come back after an unclean container stop.** The image's entrypoint sees a stale
     `apache2.pid` and believes Apache is running. `up.sh` now detects this and restarts it. (Lab issue, not API.)
 
+## Kelly adapter (`kelly/qloapps_adapter.py`)
+
+A standalone module (only needs `requests`) that Kelly can use as-is:
+
+```python
+from qloapps_adapter import QloAppsAdapter, CannotCancel
+
+pms = QloAppsAdapter("https://pms.example", api_key)
+result = pms.cancel_booking(booking_id)   # CancelResult
+pms.is_cancelled(booking_id)              # order cancelled AND no room still held
+pms.get_order_state(booking_id)           # real status (don't use the bookings-list booking_status)
+```
+
+What `cancel_booking` does:
+
+1. Reads the order state and the room lines. It refuses with `CannotCancel` if a room is checked in,
+   checked out or a no-show, and raises `BookingNotFound` for an unknown id.
+2. Cancels the order with `PUT /bookings/{id}` (`booking_status=3`). The body is rebuilt from
+   `GET /bookings/{id}` without prices, because GET reports the stay total as the unit price and sending
+   it back would reprice the room. Child ages are taken from the room lines. If this call errors, the
+   adapter re-reads the order before deciding, because some QloApps writes return 500 even when they succeed.
+3. Releases each room line still holding inventory with `PUT /room_bookings/{id}` (`id_status=5`).
+4. Re-reads and verifies both. If anything is still open it raises `PmsError`. Calling it again finishes
+   a half-done cancel, so it is idempotent.
+
+It does not handle refunds; the 25-hour rule still belongs in Kelly. The lab uses it too: seed cancels
+booking E with it, and `checks.py` uses it for 6b, 6c and probe clean-up.
+
+Tests: `python3 -m pytest kelly` runs 6 integration tests against the lab:
+- releases inventory;
+- idempotent;
+- finishes a cancel left half done by the plain API call;
+- multi-room booking with a child (occupancy kept);
+- refuses when a guest is checked in;
+- unknown id.
+
 ## How to reproduce
 
 ```bash
@@ -180,17 +219,16 @@ RESET=1 lab/all.sh
 - `python3 lab/seed.py` creates the hotel, room types, rooms, customers and bookings. Output goes to
   `lab/results/seed.json`.
 - `python3 lab/checks.py` runs the checks. Output goes to `lab/results/checks.{json,md}` and invoice PDFs.
+- `python3 -m pytest kelly` runs the adapter's integration tests against the lab.
 
 A full rebuild from nothing takes about 1 minute. It needs Docker, Python 3 with `requests` and `pypdf`
 (`lab/requirements.txt`), and starts `dockerd` itself if it isn't running.
 
 ## Recommendations if we go ahead
 
-- Wrap the API in a small adapter for Kelly:
-  - cancel = order PUT + room-line PUT;
-  - status from `orders/{id}`;
-  - XML for availability;
-  - treat a 500 as "verify, then decide".
+- Build the rest of the Kelly adapter on `kelly/qloapps_adapter.py`, which already has cancel and status.
+  Still to add: availability (XML for `hotel_ari`), booking creation and date change. Keep the same rule
+  of treating a 500 as "verify, then decide".
 - Put the 25-hour cancellation and refund policy in Kelly, computed from `booking_date` (Asia/Kolkata).
   Use QloApps refund rules only for display.
 - GST: keep the CGST 9% + SGST 9% group from `seed.py` on all room types, and put the real GSTIN in

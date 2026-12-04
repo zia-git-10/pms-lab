@@ -18,9 +18,10 @@ import time
 from collections import defaultdict
 from zoneinfo import ZoneInfo
 
-from qlo import LAB, Api, ApiError, lang_value
+from qlo import LAB, Api, ApiError, kelly_adapter, lang_value
 
 api = Api()
+kelly = kelly_adapter()   # kelly/qloapps_adapter.py
 seed = json.loads((LAB / "results" / "seed.json").read_text())
 HOTEL = seed["hotel_id"]
 RT = seed["room_types"]
@@ -105,13 +106,6 @@ def order_state(oid):
     return int(api.get(f"orders/{oid}")["order"]["current_state"])
 
 
-def free_room_lines(oid):
-    for rb in api.get("room_bookings", display="full", **{"filter[id_order]": f"[{oid}]"}).get("bookings", []):
-        if int(rb["id_status"]) != 5:
-            api.put_xml(f"room_bookings/{rb['id']}", "booking",
-                        {**{k: v for k, v in rb.items() if k not in ("date_add", "date_upd")}, "id_status": 5})
-
-
 def invoice_text(oid):
     """Render the order's invoice PDF inside the container (no API for PDFs) and extract text."""
     import pypdf
@@ -128,25 +122,15 @@ OS = {c: int(api.get("configurations", display="full", **{"filter[name]": f"[{c}
 
 
 def cleanup_probes():
-    """Cancel + release any probe booking left by an earlier (interrupted) run."""
+    """Cancel + release any probe booking left by an earlier (interrupted) run, via the Kelly adapter."""
     n = 0
     for b in api.get("bookings", display="full").get("bookings", []):
         if any(r.startswith("probe:") for r in b.get("remarks") or []):
-            oid = int(b["id"])
-            if order_state(oid) != OS["PS_OS_CANCELED"]:
-                d = b["associations"]
-                rt = d["room_types"][0]
-                c = d["customer_detail"]
-                cust = {"id": c["id_customer"], "firstname": c["firstname"], "lastname": c["lastname"],
-                        "email": c["email"], "phone": c["phone"]}
-                try:
-                    api.put_json(f"bookings/{oid}", booking_body(cust, rt["id_room_type"], rt["checkin_date"][:10],
-                                                                 rt["checkout_date"][:10], {"id": oid, "booking_status": 3,
-                                                                                            "id_property": b["id_property"]}))
-                except ApiError:
-                    pass
-            free_room_lines(oid)
-            n += 1
+            try:
+                if not kelly.cancel_booking(int(b["id"])).already_cancelled:
+                    n += 1
+            except Exception as e:  # keep going; report it
+                print(f"  could not clean up probe booking {b['id']}: {e}")
     return n
 
 
@@ -322,17 +306,47 @@ def _(ev):
     a = ari_summary(ari(p["cin"], p["cout"], p["rt"]))["Presidential Suite"]
     ev["ari_after_order_cancel"] = {"available": a["available"], "booked": a["booked"]}
     inventory_released = a["available"] == 1
-    free_room_lines(p["id"])
-    ev["workaround_put_room_bookings_ms"] = api.last_ms()
+    # finish it with the Kelly adapter (releases the room line, see check 6c)
+    t0 = time.perf_counter()
+    r = kelly.cancel_booking(p["id"])
+    ev["kelly_adapter_finish"] = {"order_cancelled_now": r.order_cancelled_now, "released_room_lines": r.released_room_lines,
+                                  "ms": round((time.perf_counter() - t0) * 1000, 1)}
     a2 = ari_summary(ari(p["cin"], p["cout"], p["rt"]))["Presidential Suite"]
     ev["ari_after_room_line_cancel"] = {"available": a2["available"], "booked": a2["booked"]}
     if ev["order_state_is_Canceled"] and inventory_released:
         return "PASS"
     if ev["order_state_is_Canceled"] and a2["available"] == 1:
         ev["verdict"] = ("Order is cancelled but the room stays blocked until the room line is also set to "
-                         "status 5 via PUT /room_bookings/{id}. Two calls needed; no refund record is created.")
+                         "status 5 via PUT /room_bookings/{id}. Two calls needed (wrapped by the Kelly adapter, 6c); "
+                         "no refund record is created.")
         return "PARTIAL"
     return "FAIL"
+
+
+@check("6c", "Kelly adapter cancels in one call (order + room release, verified, idempotent)")
+def _(ev):
+    cust, rt = CUST["two"], RT["Presidential Suite"]
+    d1 = next(dt.date(2027, 5, 1) + dt.timedelta(days=i) for i in range(0, 200)
+              if ari_summary(ari((dt.date(2027, 5, 1) + dt.timedelta(days=i)).isoformat(),
+                                 (dt.date(2027, 5, 1) + dt.timedelta(days=i + 1)).isoformat(), rt))["Presidential Suite"]["available"] == 1)
+    cin, cout = d1.isoformat(), (d1 + dt.timedelta(days=1)).isoformat()
+    oid = int(api.post_json("bookings", booking_body(cust, rt, cin, cout, {"remark": "probe:kelly-cancel"}))["booking"]["id"])
+    ev["probe"] = {"id": oid, "dates": [cin, cout],
+                   "available_while_booked": ari_summary(ari(cin, cout, rt))["Presidential Suite"]["available"]}
+    t0 = time.perf_counter()
+    r = kelly.cancel_booking(oid)
+    ev["cancel_booking"] = {"ms": round((time.perf_counter() - t0) * 1000, 1), "order_state": r.order_state,
+                            "order_cancelled_now": r.order_cancelled_now, "released_room_lines": r.released_room_lines,
+                            "room_numbers": r.room_numbers, "warnings": r.warnings}
+    a = ari_summary(ari(cin, cout, rt))["Presidential Suite"]
+    ev["ari_after"] = {"available": a["available"], "booked": a["booked"]}
+    ev["is_cancelled"] = kelly.is_cancelled(oid)
+    again = kelly.cancel_booking(oid)
+    ev["second_call_already_cancelled"] = again.already_cancelled
+    ok = (r.order_state == OS["PS_OS_CANCELED"] and r.released_room_lines and a["available"] == 1
+          and ev["is_cancelled"] and again.already_cancelled)
+    ev["how"] = "kelly/qloapps_adapter.py QloAppsAdapter.cancel_booking(); tests: python3 -m pytest kelly"
+    return "PASS" if ok else "FAIL"
 
 
 @check("7", "Refund rules: read / set via API")
