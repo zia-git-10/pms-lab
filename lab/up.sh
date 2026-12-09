@@ -96,10 +96,23 @@ fi
 # --- remove install folder ----------------------------------------------------
 docker exec "$NAME" rm -rf "$DOCROOT/install"
 
-# --- post-install config: INR default, TZ, webservice + key -------------------
+# --- lab mail catcher (QloApps mails go here, never to real guests) -----------
+MAIL_HOST="$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}' 2>/dev/null || true)"
+if ! (exec 3<>/dev/tcp/127.0.0.1/1025) 2>/dev/null; then
+  if python3 -c "import aiosmtpd" 2>/dev/null; then
+    log "starting lab/mailcatcher.py on :1025"
+    (nohup python3 "$LAB_DIR/mailcatcher.py" >/tmp/mailcatcher.log 2>&1 &)
+    sleep 1
+  else
+    log "aiosmtpd not installed: QloApps mail disabled (pip install -r lab/requirements.txt)"
+    MAIL_HOST=""
+  fi
+fi
+
+# --- post-install config: INR default, TZ, mail, webservice + key -----------
 docker cp "$LAB_DIR/php/post_install.php" "$NAME:/tmp/post_install.php"
 docker exec "$NAME" chown qloapps /tmp/post_install.php
-dx -e QLO_KEY="$QLO_KEY" "$NAME" php /tmp/post_install.php
+dx -e QLO_KEY="$QLO_KEY" -e QLO_MAIL_HOST="$MAIL_HOST" "$NAME" php /tmp/post_install.php
 docker exec "$NAME" rm -f /tmp/post_install.php
 
 # --- smoke test (key is sent via header, never printed) ------------------------

@@ -18,16 +18,26 @@ What Kelly would have to handle itself:
    `booking_status=3` cancels the order, but the room stays blocked in inventory. A second call,
    `PUT /room_bookings/{id}` with `id_status=5`, releases it. `kelly/qloapps_adapter.py`
    (`QloAppsAdapter.cancel_booking`) wraps both and verifies them (check 6c, see "Kelly adapter" below).
-   No refund record is created either way.
-2. **Refunds are not usable through the API.** Refund rules can be read and created, and attached to the hotel.
-   But they only express "N days before check-in, deduct X". There is no endpoint to request a refund or
-   to compute one for a booking. **The 25-hour rule has to live in Kelly.** The data it needs
-   (`booking_date`) is available.
+   The refund record is a separate step (caveat 2).
+2. **Refunds: Kelly decides and pays, QloApps only records.** Refund rules can be read and created, but
+   they only express "N days before check-in, deduct X", and there is no endpoint to request or compute a
+   refund. **The 25-hour rule has to live in Kelly** (the data it needs, `booking_date`, is available), and
+   the money moves through the payment gateway. Afterwards `record_refund()` in the adapter writes the
+   record to QloApps: "Refunded" state (QloApps emails the guest), a negative payment carrying the
+   gateway's refund ID, and a private note on the order (check 7b). Not covered:
+   - QloApps' paid total doesn't change.
+   - The refund doesn't appear in its Order Refund Requests list.
+   - A GST **credit note** (credit slip) can't be made through the API: one created that way renders as
+     ₹0 (check 7c). If the accountant needs credit notes for refunds of invoiced bookings, the front desk
+     creates them in the back office, or we add a small module.
 3. **GSTIN is free text only, and the invoice PDF is not exposed by the API.** The CGST/SGST split is
    now set up: the seeder puts all six Grandview room types on a "GST 18% (CGST 9% + SGST 9%)" group
    and turns on `PS_INVOICE_TAXES_BREAKDOWN`, all through the API. Invoices show the two 9% lines
    (check 8a). The GSTIN has no field of its own. It can only go in as shop-wide footer text
-   (`PS_SHOP_DETAILS`). Kelly can read invoice totals (`order_invoices`) but cannot fetch the PDF.
+   (`PS_SHOP_DETAILS`), which is enough for a single property. The API can't return the invoice PDF,
+   but Kelly doesn't need it: `mark_paid()` in the adapter moves the booking to "Complete payment
+   received" and QloApps emails the guest the invoice PDF itself, with the CGST/SGST lines and GSTIN.
+   `resend_invoice()` sends it again (check 8d).
 
 Also watch for API defects, listed below. Some write calls return HTTP 500 even though they succeeded,
 and `booking_status` in the bookings list is wrong for cancelled bookings. Kelly should read
@@ -45,28 +55,34 @@ and `booking_status` in the bookings list is wrong for cancelled bookings. Kelly
 | 5 | Booking creation time readable | **PASS** | `booking_date` = `orders.date_add`, e.g. `2026-11-30 16:01:45`, local time of `PS_TIMEZONE=Asia/Kolkata`, **no UTC offset** |
 | 6a | Change dates via API | **PASS** | `PUT bookings/{id}` with new dates: Presidential 4→5 Jan became 5→7 Jan, net 125000 → 250000, old night freed, new nights booked |
 | 6b | Cancel via raw API | **PARTIAL** | After `booking_status=3`: order state 4 "Canceled" ✓, but `hotel_ari` still shows the room **booked** (0 available). The adapter then releases the room line → 1 available ✓ |
-| 6c | Cancel via Kelly adapter | **PASS** | `cancel_booking(id)` on a fresh Presidential booking: order state 4, room line released, `hotel_ari` 0 → 1 available, `is_cancelled` true, second call is a no-op. About 0.4 s (around 8 API calls, incl. verification) |
+| 6c | Cancel via Kelly adapter | **PASS** | `cancel_booking(id)` on a fresh Presidential booking: order state 4, room line released, `hotel_ari` 0 → 1 available, `is_cancelled` true, second call is a no-op. About 0.5 s (around 8 API calls, incl. verification) |
 | 7 | Refund rules read/set | **PARTIAL** | `GET/POST hotel_refund_rules` ✓, linking to the hotel with `PUT hotels/2` (association + `active_refund=1`) ✓. No refund-request endpoint (`order_returns` not in the API root); no hour-based rules |
+| 7b | Refund record (adapter `record_refund`) | **PASS** | Paid Deluxe probe, cancelled, then `record_refund(11210, gateway_ref=…)`: state 5 "Refunded", guest email "[Grandview Test] Refunded", payment `-11210.00` with the gateway ID, private note on the order; second call is a no-op. About 0.7 s. Not covered: `total_paid_real` stays 11210 and nothing appears in Order Refund Requests (`order_return` isn't in the API) |
+| 7c | Credit slip (GST credit note) via API | **FAIL** | `POST order_slip` → 201 with amount 11210, but the slip PDF shows the room and every total as **₹0.00** (defect 16) |
 | 8a | Invoice shows CGST + SGST split | **PASS** | Booking F (Executive Suite, ₹76,000 net), tax details: `CGST 9% 9.000 % ₹ 6,840.00` / `SGST 9% 9.000 % ₹ 6,840.00`. Invoice PDF is not available from the API (rendered in the container) |
 | 8b | Invoice shows hotel GSTIN | **PARTIAL** | No GSTIN field on hotel or shop; none on the invoice by default. After `PS_SHOP_DETAILS="GSTIN: 29AAACG1234A1Z5"` (fake) via `PUT /configurations`, the footer shows it. Free text, shop-wide, not per hotel |
 | 8c | Per-room tax override in `POST /bookings` | **FAIL** | `rooms[].id_tax_rules_group` → HTTP 500 `Undefined array key 3 (…WebserviceSpecificManagementBookings.php, line 1105)`, order saved anyway (defect 4) |
+| 8d | Invoice PDF emailed to guest (adapter `mark_paid`) | **PASS** | Unpaid Deluxe probe → `mark_paid()`: state 2, invoice #IN000004, email "Complete payment received" to the guest with `#IN000004.pdf` attached (CGST 9% / SGST 9% / GSTIN in the PDF). `resend_invoice()` sends it again with the same invoice number and no extra payment. About 0.7 s |
 | 9 | JSON output | **PASS** | `?output_format=JSON` and the `Io-Format: JSON` header both give `application/json` for every resource tested. JSON **input** only works on `bookings`; everything else, `hotel_ari` included, needs XML |
-| 10 | Response time | **PASS** | 95 calls in the checks run: median 62 ms, max 250 ms (table below) |
+| 10 | Response time | **PASS** | 113 calls in the checks run: median 60 ms, max 255 ms (table below; the adapter's own calls are timed per operation in 6c, 7b and 8d) |
 
 ### Response times (checks run, same VM, no TLS/WAN)
 
 | Call | n | median ms | p95 ms | max ms |
 |---|---|---|---|---|
-| GET room_types (filter by name) | 9 | 51 | 66 | 66 |
-| POST hotel_ari (availability) | 10 | 62 | 112 | 112 |
-| GET bookings/{id} | 16 | 63 | 77 | 77 |
-| GET bookings (filtered list) | 8 | 73 | 124 | 124 |
-| GET orders/{id} | 12 | 47 | 62 | 62 |
-| GET order_invoices | 2 | 51 | 59 | 59 |
-| GET hotel_refund_rules | 2 | 51 | 56 | 56 |
-| POST bookings (create) | 2 | 200 | 218 | 218 |
-| PUT bookings/{id} (date change / cancel) | 3 | 114 | 150 | 150 |
-| PUT room_bookings/{id} (release room) | 2 | 64 | 70 | 70 |
+| GET room_types (filter by name) | 9 | 53 | 60 | 60 |
+| POST hotel_ari (availability) | 16 | 80 | 126 | 142 |
+| GET bookings/{id} | 16 | 68 | 85 | 101 |
+| GET bookings (filtered list) | 9 | 85 | 207 | 207 |
+| GET orders/{id} | 15 | 50 | 64 | 65 |
+| GET order_invoices | 2 | 54 | 55 | 55 |
+| GET hotel_refund_rules | 2 | 52 | 56 | 56 |
+| POST bookings (create) | 6 | 237 | 255 | 255 |
+| PUT bookings/{id} (date change) | 2 | 170 | 226 | 226 |
+| Adapter `cancel_booking` / `record_refund` / `mark_paid` (whole operation) | 1 each | 483 / 657 / 688 | | |
+
+Run of 9 Dec 2026, straight after a from-scratch rebuild. The adapter operations each make several
+calls including verification; they are slower on the first run after install (cold caches).
 
 Seeding outliers: `POST hotel_rooms` took a median of **895 ms** (max 1.1 s) per room, and `POST customers`
 took about 290 ms. These are one-off admin writes and don't affect Kelly's live calls.
@@ -106,7 +122,9 @@ Full per-call log: `lab/results/checks.json` → `calls`.
 |---|---|---|
 | Install | No API before install | CLI installer `install/index_cli.php` (`--country=in --timezone=Asia/Kolkata --name="Grandview Test"`), about 25 s; `install/` deleted afterwards |
 | Enable webservice + first API key | Chicken-and-egg: the API needs a key | `lab/php/post_install.php`, run in the container through QloApps' own classes (`Configuration::updateValue('PS_WEBSERVICE',1)`, `WebserviceKey` + `setPermissionForAccount` for all 83 resources). The same script sets INR as default currency, the timezone and the `.htaccess` |
-| Read the invoice PDF | No PDF endpoint | `lab/php/invoice_pdf.php` renders it read-only in the container (`PDF::TEMPLATE_INVOICE`); `checks.py` extracts the text with pypdf |
+| Read the invoice PDF | No PDF endpoint | `lab/php/invoice_pdf.php` renders it read-only in the container (`PDF::TEMPLATE_INVOICE`); `checks.py` extracts the text with pypdf. For guests, QloApps emails the PDF itself (8d) |
+| Read the credit slip PDF | No PDF endpoint | `lab/php/slip_pdf.php`, same approach (`PDF::TEMPLATE_ORDER_SLIP`), for check 7c |
+| Catch guest emails | Lab must never mail real people | `post_install.php` points QloApps at SMTP `docker-bridge-gateway:1025`, where `lab/mailcatcher.py` (aiosmtpd) saves every message to `lab/mail/*.eml` (git-ignored). `up.sh` starts it |
 
 Nothing else needed direct DB or admin UI access.
 
@@ -169,18 +187,40 @@ Nothing else needed direct DB or admin UI access.
     `PUT /hotel_room_types/{id}`.
 15. **Apache doesn't come back after an unclean container stop.** The image's entrypoint sees a stale
     `apache2.pid` and believes Apache is running. `up.sh` now detects this and restarts it. (Lab issue, not API.)
+16. **Credit slips made through the API render as ₹0.** `POST /order_slip` saves the amount, but its
+    `order_slip_details` writer (`OrderSlip.php`) only stores `id_order_detail`, quantity and amounts.
+    The slip PDF builds its room lines from `id_htl_booking`, which the API can't set, so the PDF shows
+    `Total (Tax Incl.) ₹ 0.00` and PHP warns `Undefined array key "date_from"`. It also doesn't update
+    `product_quantity_refunded`.
+17. **A booking created as paid sends no email.** `POST /bookings` with `payment_status=1` goes straight
+    to "Complete payment received" with an invoice, but QloApps emails nobody. Moving the order to that
+    state with `POST /order_histories?sendemail=1` does send the mail with the invoice PDF. A refund
+    payment (`POST /order_payments`) requires `payment_type` (1 online, 2 pay at hotel, 3 remote), which
+    the schema doesn't flag. It is not linked to the invoice and leaves `total_paid_real` unchanged.
+18. **`customer_threads` always answers HTTP 500**, on POST and GET alike:
+    `Undefined property: CustomerThread::$id_product (WebserviceOutputBuilder.php, line 547)`. The thread is
+    saved and the body still holds it, so the adapter reads the ID from the 500 response. `status` is an
+    integer here, not PrestaShop's `open`/`closed`.
+19. **In the lab, `order_histories` to a paid state answers 500** with `getimagesize(http://localhost:8080/
+    img/logo_invoice.jpg): Connection refused`. The shop domain isn't reachable from inside the container
+    while the invoice PDF is rendered. The state, invoice and email are all fine. This is a lab artifact,
+    but it's another case of "verify, then decide".
 
 ## Kelly adapter (`kelly/qloapps_adapter.py`)
 
 A standalone module (only needs `requests`) that Kelly can use as-is:
 
 ```python
-from qloapps_adapter import QloAppsAdapter, CannotCancel
+from qloapps_adapter import QloAppsAdapter, CannotCancel, CannotRefund
 
 pms = QloAppsAdapter("https://pms.example", api_key)
 result = pms.cancel_booking(booking_id)   # CancelResult
 pms.is_cancelled(booking_id)              # order cancelled AND no room still held
 pms.get_order_state(booking_id)           # real status (don't use the bookings-list booking_status)
+pms.mark_paid(booking_id)                 # paid -> QloApps emails the guest the invoice PDF
+pms.resend_invoice(booking_id)            # email the invoice again (paid bookings only)
+pms.record_refund(booking_id, 11210.0,    # after Kelly refunded through the gateway
+                  gateway_ref="rfnd_…", reason="cancelled within 25 h of booking")
 ```
 
 What `cancel_booking` does:
@@ -195,16 +235,33 @@ What `cancel_booking` does:
 4. Re-reads and verifies both. If anything is still open it raises `PmsError`. Calling it again finishes
    a half-done cancel, so it is idempotent.
 
-It does not handle refunds; the 25-hour rule still belongs in Kelly. The lab uses it too: seed cancels
-booking E with it, and `checks.py` uses it for 6b, 6c and probe clean-up.
+`mark_paid` / `resend_invoice` set "Complete payment received" through `POST /order_histories?sendemail=1`
+and verify that the state and a new history row exist. Email delivery itself can't be confirmed through
+the API; the lab confirms it with the mail catcher. Create bookings unpaid and call `mark_paid()` when the
+money is in, because a booking created as paid gets no email (defect 17).
 
-Tests: `python3 -m pytest kelly` runs 6 integration tests against the lab:
+`record_refund(id, amount, gateway_ref=, reason=)` refuses with `CannotRefund` unless the booking is
+cancelled and the amount is within what was paid minus earlier refunds. It then sets "Refunded" (guest
+email; `notify_guest=False` to skip), adds a negative payment with the gateway ID, and a private note. It
+verifies the result and is idempotent on `gateway_ref`. It doesn't decide the amount: the 25-hour rule
+stays in Kelly.
+
+The lab uses the adapter too: seed cancels booking E with it, and `checks.py` uses it for 6b, 6c, 7b, 8d
+and probe clean-up.
+
+Tests: `python3 -m pytest kelly` runs 10 integration tests against the lab:
 - releases inventory;
 - idempotent;
 - finishes a cancel left half done by the plain API call;
 - multi-room booking with a child (occupancy kept);
 - refuses when a guest is checked in;
-- unknown id.
+- unknown id;
+- `mark_paid` emails the invoice PDF to the guest (checked in the mail catcher), refuses a second time,
+  and `resend_invoice` sends it again;
+- `resend_invoice` refuses an unpaid booking;
+- `record_refund` refuses a booking that isn't cancelled;
+- `record_refund` records the refund, refuses an amount above what was paid, is idempotent, and refuses
+  a second refund once nothing is left.
 
 ## How to reproduce
 
@@ -218,19 +275,25 @@ RESET=1 lab/all.sh
   `lab/.env`. That file is git-ignored and the key is never printed.
 - `python3 lab/seed.py` creates the hotel, room types, rooms, customers and bookings. Output goes to
   `lab/results/seed.json`.
-- `python3 lab/checks.py` runs the checks. Output goes to `lab/results/checks.{json,md}` and invoice PDFs.
+- `python3 lab/checks.py` runs the checks. Output goes to `lab/results/checks.{json,md}`, invoice and
+  credit slip PDFs. Guest emails land in `lab/mail/` (`lab/mailcatcher.py`, started by `up.sh`).
 - `python3 -m pytest kelly` runs the adapter's integration tests against the lab.
 
 A full rebuild from nothing takes about 1 minute. It needs Docker, Python 3 with `requests` and `pypdf`
-(`lab/requirements.txt`), and starts `dockerd` itself if it isn't running.
+and `aiosmtpd` (`lab/requirements.txt`), and starts `dockerd` itself if it isn't running.
 
 ## Recommendations if we go ahead
 
 - Build the rest of the Kelly adapter on `kelly/qloapps_adapter.py`, which already has cancel and status.
-  Still to add: availability (XML for `hotel_ari`), booking creation and date change. Keep the same rule
-  of treating a 500 as "verify, then decide".
+  It already has cancel, status, invoice email and refund records. Still to add: availability (XML for
+  `hotel_ari`), booking creation (always unpaid, then `mark_paid`) and date change. Keep the same rule of
+  treating a 500 as "verify, then decide".
 - Put the 25-hour cancellation and refund policy in Kelly, computed from `booking_date` (Asia/Kolkata).
-  Use QloApps refund rules only for display.
+  The flow is `cancel_booking` → gateway refund → `record_refund`. Use QloApps refund rules only for display.
+- Ask the accountant whether a refund of an invoiced booking needs a GST credit note. If it does, the
+  API can't make one (defect 16): the front desk issues it in the back office, or we add a small module.
+- Configure real SMTP in QloApps (back office → Email) and the shop logo, so the invoice and refund
+  emails go out on production.
 - GST: keep the CGST 9% + SGST 9% group from `seed.py` on all room types, and put the real GSTIN in
   `PS_SHOP_DETAILS`. Check with the accountant whether an IGST rule is needed for some guests; the group
   applies to every booking.

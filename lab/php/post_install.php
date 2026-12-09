@@ -25,6 +25,20 @@ Configuration::updateValue('PS_TIMEZONE', 'Asia/Kolkata');
 Configuration::updateValue('PS_SHOP_NAME', 'Grandview Test');
 Configuration::updateValue('PS_COUNTRY_DEFAULT', (int) Country::getByIso('IN'));
 
+// Mail: never reach a real inbox from the lab. Send everything over SMTP to
+// lab/mailcatcher.py on the docker host (env QLO_MAIL_HOST, port 1025).
+$mailHost = getenv('QLO_MAIL_HOST');
+if ($mailHost) {
+    Configuration::updateValue('PS_MAIL_METHOD', 2);
+    Configuration::updateValue('PS_MAIL_SERVER', $mailHost);
+    Configuration::updateValue('PS_MAIL_SMTP_PORT', 1025);
+    Configuration::updateValue('PS_MAIL_SMTP_ENCRYPTION', 'off');
+    Configuration::updateValue('PS_MAIL_USER', '');
+    Configuration::updateValue('PS_MAIL_PASSWD', '');
+} else {
+    Configuration::updateValue('PS_MAIL_METHOD', 3); // mail disabled
+}
+
 // Webservice on + friendly URLs/htaccess so /api/ works
 Configuration::updateValue('PS_WEBSERVICE', 1);
 Configuration::updateValue('PS_REWRITING_SETTINGS', 1);
@@ -40,4 +54,4 @@ foreach (array_keys(WebserviceRequest::getResources()) as $r) {
     $perms[$r] = array('GET' => 1, 'PUT' => 1, 'POST' => 1, 'DELETE' => 1, 'HEAD' => 1);
 }
 WebserviceKey::setPermissionForAccount((int) $wk->id, $perms);
-echo "post_install: currency INR id=$idInr, webservice on, key id={$wk->id} with ".count($perms)." resources\n";
+echo "post_install: currency INR id=$idInr, mail -> ".($mailHost ? "$mailHost:1025" : "off").", webservice on, key id={$wk->id} with ".count($perms)." resources\n";

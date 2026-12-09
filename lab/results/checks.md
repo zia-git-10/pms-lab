@@ -10,9 +10,12 @@
 | 6b | API can cancel a booking | **PARTIAL** |
 | 6c | Kelly adapter cancels in one call (order + room release, verified, idempotent) | **PASS** |
 | 7 | Refund rules: read / set via API | **PARTIAL** |
+| 7b | Refund recorded in QloApps after a gateway refund (Kelly adapter record_refund) | **PASS** |
+| 7c | Credit slip (GST credit note) created through the API | **FAIL** |
 | 8a | Invoice shows CGST + SGST split (seeded booking F, Grandview room type tax group) | **PASS** |
 | 8b | Invoice shows the hotel GSTIN | **PARTIAL** |
 | 8c | Per-room tax override in POST /bookings (id_tax_rules_group) | **FAIL** |
+| 8d | Invoice PDF emailed to the guest (Kelly adapter mark_paid / resend_invoice) | **PASS** |
 | 9 | JSON output and input | **PASS** |
 | 10 | Response time per call | **PASS** |
 
@@ -30,7 +33,7 @@
       "expected": 9500,
       "tax_group": 5,
       "max_guests": 2,
-      "ms": 55.1,
+      "ms": 59.8,
       "ok": true
     },
     {
@@ -40,7 +43,7 @@
       "expected": 12500,
       "tax_group": 5,
       "max_guests": 3,
-      "ms": 47.2,
+      "ms": 66.6,
       "ok": true
     },
     {
@@ -50,7 +53,7 @@
       "expected": 16500,
       "tax_group": 5,
       "max_guests": 3,
-      "ms": 50.6,
+      "ms": 82.0,
       "ok": true
     },
     {
@@ -60,7 +63,7 @@
       "expected": 24000,
       "tax_group": 5,
       "max_guests": 3,
-      "ms": 51.6,
+      "ms": 76.3,
       "ok": true
     },
     {
@@ -70,7 +73,7 @@
       "expected": 38000,
       "tax_group": 5,
       "max_guests": 4,
-      "ms": 56.2,
+      "ms": 50.7,
       "ok": true
     },
     {
@@ -80,7 +83,7 @@
       "expected": 125000,
       "tax_group": 5,
       "max_guests": 4,
-      "ms": 45.4,
+      "ms": 49.7,
       "ok": true
     }
   ],
@@ -97,7 +100,7 @@
 
 ```json
 {
-  "ms": 84.8,
+  "ms": 141.9,
   "totals": {
     "total_rooms": 14,
     "total_available_rooms": 13,
@@ -174,7 +177,7 @@
 
 ```json
 {
-  "ms": 62.6,
+  "ms": 73.1,
   "totals": {
     "total_rooms": 3,
     "total_available_rooms": 0,
@@ -304,7 +307,7 @@
 {
   "by_id": {
     "id": 1,
-    "ms": 65.8,
+    "ms": 64.4,
     "customer": "guest1@example.com",
     "room_types": [
       [
@@ -319,20 +322,18 @@
       1,
       3,
       5,
-      7,
-      10
+      7
     ],
-    "ms": 109.2
+    "ms": 117.6
   },
   "by_email_filter[customer]": {
     "ids": [
       1,
       3,
       5,
-      7,
-      10
+      7
     ],
-    "ms": 50.5
+    "ms": 75.4
   },
   "by_lastname_filter[customer]=Guest One": [],
   "by_order_reference": [
@@ -361,55 +362,55 @@
 ```json
 {
   "shop_timezone": "Asia/Kolkata",
-  "now_Asia/Kolkata": "2026-12-04 11:12:47",
+  "now_Asia/Kolkata": "2026-12-09 15:14:32",
   "rows": [
     {
       "booking": "A",
-      "booking_date": "2026-12-04 11:12:11",
-      "order.date_add": "2026-12-04 11:12:11",
-      "age_hours": 0.01,
+      "booking_date": "2026-12-09 15:14:26",
+      "order.date_add": "2026-12-09 15:14:26",
+      "age_hours": 0.0,
       "within_25h": true
     },
     {
       "booking": "B",
-      "booking_date": "2026-12-04 11:12:12",
-      "order.date_add": "2026-12-04 11:12:12",
-      "age_hours": 0.01,
+      "booking_date": "2026-12-09 15:14:27",
+      "order.date_add": "2026-12-09 15:14:27",
+      "age_hours": 0.0,
       "within_25h": true
     },
     {
       "booking": "C",
-      "booking_date": "2026-12-04 11:12:12",
-      "order.date_add": "2026-12-04 11:12:12",
-      "age_hours": 0.01,
+      "booking_date": "2026-12-09 15:14:27",
+      "order.date_add": "2026-12-09 15:14:27",
+      "age_hours": 0.0,
       "within_25h": true
     },
     {
       "booking": "D",
-      "booking_date": "2026-12-04 11:12:12",
-      "order.date_add": "2026-12-04 11:12:12",
-      "age_hours": 0.01,
+      "booking_date": "2026-12-09 15:14:28",
+      "order.date_add": "2026-12-09 15:14:28",
+      "age_hours": 0.0,
       "within_25h": true
     },
     {
       "booking": "E",
-      "booking_date": "2026-12-04 11:12:13",
-      "order.date_add": "2026-12-04 11:12:13",
-      "age_hours": 0.01,
+      "booking_date": "2026-12-09 15:14:28",
+      "order.date_add": "2026-12-09 15:14:28",
+      "age_hours": 0.0,
       "within_25h": true
     },
     {
       "booking": "F",
-      "booking_date": "2026-12-04 11:12:14",
-      "order.date_add": "2026-12-04 11:12:14",
-      "age_hours": 0.01,
+      "booking_date": "2026-12-09 15:14:29",
+      "order.date_add": "2026-12-09 15:14:29",
+      "age_hours": 0.0,
       "within_25h": true
     },
     {
       "booking": "G",
-      "booking_date": "2026-12-04 11:12:14",
-      "order.date_add": "2026-12-04 11:12:14",
-      "age_hours": 0.01,
+      "booking_date": "2026-12-09 15:14:29",
+      "order.date_add": "2026-12-09 15:14:29",
+      "age_hours": 0.0,
       "within_25h": true
     }
   ],
@@ -422,15 +423,15 @@
 ```json
 {
   "created": {
-    "id": 16,
+    "id": 8,
     "dates": [
       "2027-01-04",
       "2027-01-05"
     ],
     "net": 125000,
-    "ms": 211.9
+    "ms": 213.7
   },
-  "put_ms": 204.2,
+  "put_ms": 226.1,
   "after_put": {
     "room_types": [
       [
@@ -458,7 +459,7 @@
 
 ```json
 {
-  "put_booking_status_3_ms": 95.6,
+  "put_booking_status_3_ms": 114.5,
   "order_current_state": 4,
   "order_state_is_Canceled": true,
   "bookings_list_booking_status": "5",
@@ -470,9 +471,9 @@
   "kelly_adapter_finish": {
     "order_cancelled_now": false,
     "released_room_lines": [
-      22
+      12
     ],
-    "ms": 303.2
+    "ms": 425.0
   },
   "ari_after_room_line_cancel": {
     "available": 1,
@@ -487,7 +488,7 @@
 ```json
 {
   "probe": {
-    "id": 17,
+    "id": 9,
     "dates": [
       "2027-05-01",
       "2027-05-02"
@@ -495,11 +496,11 @@
     "available_while_booked": 0
   },
   "cancel_booking": {
-    "ms": 469.8,
+    "ms": 483.2,
     "order_state": 4,
     "order_cancelled_now": true,
     "released_room_lines": [
-      23
+      13
     ],
     "room_numbers": [
       "1401"
@@ -520,17 +521,14 @@
 
 ```json
 {
-  "existing_rules": [
-    {
-      "id": 1,
-      "name": "Kelly lab: free cancellation up to 2 days before",
-      "days": "2",
-      "payment_type": 2,
-      "deduction_full_pay": "0.000000"
-    }
-  ],
+  "existing_rules": [],
+  "created_rule": {
+    "id": "1",
+    "ms": 58.9
+  },
   "rule_id": 1,
-  "hotel_active_refund_before": 1,
+  "hotel_active_refund_before": 0,
+  "put_hotel": "HTTP 200 in 179.8ms",
   "hotel_active_refund_after": 1,
   "hotel_refund_rules_after": [
     1
@@ -541,6 +539,69 @@
   ],
   "refund_request_endpoint_in_api": false,
   "note": "Rules are only 'days before check-in' + fixed/percentage deduction. No API endpoint to create a refund request or compute the refund for a booking; no hour-level (25h after booking) rule type."
+}
+```
+
+### 7b. Refund recorded in QloApps after a gateway refund (Kelly adapter record_refund) — PASS
+
+```json
+{
+  "probe": {
+    "id": 10,
+    "dates": [
+      "2027-09-01",
+      "2027-09-02"
+    ],
+    "total_paid_real": "11210.000000"
+  },
+  "record_refund": {
+    "ms": 656.9,
+    "order_state": 5,
+    "note_added": true,
+    "warnings": []
+  },
+  "payments": [
+    {
+      "amount": "11210.000000",
+      "method": "Order from API",
+      "transaction_id": ""
+    },
+    {
+      "amount": "-11210.000000",
+      "method": "Refund",
+      "transaction_id": "rfnd_lab_10"
+    }
+  ],
+  "guest_email": [
+    "[Grandview Test] Refunded"
+  ],
+  "order_after": {
+    "current_state": 5,
+    "total_paid_real": "11210.000000"
+  },
+  "second_call_already_recorded": true,
+  "not_covered": "QloApps keeps total_paid_real unchanged and the refund is not in Order Refund Requests (order_return is not in the API); no credit slip (see 7c)"
+}
+```
+
+### 7c. Credit slip (GST credit note) created through the API — FAIL
+
+```json
+{
+  "order_slip": {
+    "id": "1",
+    "amount": "11210.000000",
+    "status": 201
+  },
+  "pdf_totals": [
+    "Name / Reference Quantity Total Price",
+    "Tax Rate Total Tax",
+    "Rooms 9.000 % - \u20b9 0.00",
+    "9.000 % - \u20b9 0.00",
+    " Total - \u20b9 0.00",
+    "Total (Tax Incl.) - \u20b9 0.00"
+  ],
+  "why": "the API's order_slip_detail writer never sets id_htl_booking (OrderSlip.php), and the slip PDF builds its room lines from that booking link, so a slip made through the API renders the room and totals as INR 0 although the stored amount is right"
 }
 ```
 
@@ -593,7 +654,7 @@
 ```json
 {
   "hotel_has_gstin_field": true,
-  "gstin_before_config": true,
+  "gstin_before_config": false,
   "PS_SHOP_DETAILS_set_via_api": "GSTIN: 29AAACG1234A1Z5",
   "pdf_footer": [
     "Tel: 08000000000 GSTIN: 29AAACG1234A1Z5"
@@ -609,13 +670,59 @@
 {
   "response": "HTTP 500: {\"errors\":[{\"code\":3,\"message\":\"[PHP Warning #2] Undefined array key 3 (\\/home\\/qloapps\\/www\\/QloApps\\/classes\\/webservice\\/WebserviceSpecificManagementBookings.php, line 1105)\"},{\"code\":3,\"message\":\"[PHP Warning #2] Trying to access array offset on null (\\/ho",
   "order_saved_anyway": {
-    "id": 18,
+    "id": 12,
     "price_details": {
       "total_paid": 0,
       "total_price_without_tax": 125000,
       "total_tax": 22500
     }
   }
+}
+```
+
+### 8d. Invoice PDF emailed to the guest (Kelly adapter mark_paid / resend_invoice) — PASS
+
+```json
+{
+  "probe": {
+    "id": 13,
+    "dates": [
+      "2027-09-01",
+      "2027-09-02"
+    ],
+    "state_before": 1
+  },
+  "mark_paid": {
+    "ms": 688.2,
+    "order_state": 2,
+    "invoice_number": 4,
+    "warnings": [
+      "POST order_histories -> HTTP 500: {\"errors\":[{\"code\":3,\"message\":\"[PHP Warning #2] getimagesize(http:\\/\\/localhost:8080\\/img\\/logo_invoice.jpg): Failed to open stream: Connection refused (\\/home\\/qloa"
+    ]
+  },
+  "email": [
+    {
+      "to": "Test Guest Two <guest2@example.com>",
+      "subject": "[Grandview Test] Complete payment received",
+      "attachments": [
+        [
+          "#IN000004.pdf",
+          "application/pdf",
+          466750
+        ]
+      ]
+    }
+  ],
+  "pdf_has": {
+    "CGST 9%": true,
+    "SGST 9%": true,
+    "GSTIN": true
+  },
+  "resend_invoice": {
+    "invoice_number": 4,
+    "emails": 1
+  },
+  "note": "a booking created already paid (payment_status=1) gets no email; create it unpaid and call mark_paid(), or call resend_invoice(). The 500 in warnings is a lab artifact: the invoice logo URL (localhost:8080) is not reachable from inside the container"
 }
 ```
 
@@ -628,49 +735,49 @@
       "GET": "room_types",
       "content_type": "application/json",
       "parses": true,
-      "ms": 44.9
+      "ms": 51.4
     },
     {
       "GET": "hotels",
       "content_type": "application/json",
       "parses": true,
-      "ms": 77.8
+      "ms": 49.7
     },
     {
       "GET": "hotel_rooms",
       "content_type": "application/json",
       "parses": true,
-      "ms": 47.2
+      "ms": 48.2
     },
     {
       "GET": "bookings",
       "content_type": "application/json",
       "parses": true,
-      "ms": 126.2
+      "ms": 84.6
     },
     {
       "GET": "customers",
       "content_type": "application/json",
       "parses": true,
-      "ms": 63.2
+      "ms": 53.8
     },
     {
       "GET": "orders",
       "content_type": "application/json",
       "parses": true,
-      "ms": 59.2
+      "ms": 55.4
     },
     {
       "GET": "order_invoices",
       "content_type": "application/json",
       "parses": true,
-      "ms": 62.5
+      "ms": 54.8
     },
     {
       "GET": "hotel_refund_rules",
       "content_type": "application/json",
       "parses": true,
-      "ms": 47.5
+      "ms": 56.0
     }
   ],
   "Io-Format_header": "application/json",
@@ -692,162 +799,211 @@
     {
       "call": "GET (root)",
       "n": 1,
-      "median_ms": 62.3,
-      "p95_ms": 62.3,
-      "max_ms": 62.3
+      "median_ms": 55.2,
+      "p95_ms": 55.2,
+      "max_ms": 55.2
     },
     {
       "call": "GET bookings",
       "n": 8,
-      "median_ms": 90.6,
-      "p95_ms": 231.8,
-      "max_ms": 231.8
+      "median_ms": 80.0,
+      "p95_ms": 195.5,
+      "max_ms": 195.5
     },
     {
       "call": "GET bookings/{id}",
       "n": 16,
-      "median_ms": 69.0,
-      "p95_ms": 93.4,
-      "max_ms": 93.4
+      "median_ms": 68.2,
+      "p95_ms": 100.6,
+      "max_ms": 100.6
     },
     {
       "call": "GET configurations",
       "n": 3,
-      "median_ms": 55.6,
-      "p95_ms": 57.0,
-      "max_ms": 57.0
+      "median_ms": 49.5,
+      "p95_ms": 55.7,
+      "max_ms": 55.7
     },
     {
       "call": "GET customers",
       "n": 2,
-      "median_ms": 59.2,
-      "p95_ms": 63.2,
-      "max_ms": 63.2
+      "median_ms": 51.0,
+      "p95_ms": 53.8,
+      "max_ms": 53.8
     },
     {
       "call": "GET hotel_refund_rules",
       "n": 2,
-      "median_ms": 52.4,
-      "p95_ms": 57.3,
-      "max_ms": 57.3
+      "median_ms": 52.0,
+      "p95_ms": 56.0,
+      "max_ms": 56.0
     },
     {
       "call": "GET hotel_room_types",
       "n": 6,
-      "median_ms": 51.1,
-      "p95_ms": 56.2,
-      "max_ms": 56.2
+      "median_ms": 63.2,
+      "p95_ms": 82.0,
+      "max_ms": 82.0
     },
     {
       "call": "GET hotel_rooms",
       "n": 1,
-      "median_ms": 47.2,
-      "p95_ms": 47.2,
-      "max_ms": 47.2
+      "median_ms": 48.2,
+      "p95_ms": 48.2,
+      "max_ms": 48.2
     },
     {
       "call": "GET hotels",
       "n": 1,
-      "median_ms": 77.8,
-      "p95_ms": 77.8,
-      "max_ms": 77.8
+      "median_ms": 49.7,
+      "p95_ms": 49.7,
+      "max_ms": 49.7
     },
     {
       "call": "GET hotels/{id}",
       "n": 3,
-      "median_ms": 70.8,
-      "p95_ms": 82.7,
-      "max_ms": 82.7
+      "median_ms": 67.0,
+      "p95_ms": 73.1,
+      "max_ms": 73.1
+    },
+    {
+      "call": "GET languages",
+      "n": 2,
+      "median_ms": 56.9,
+      "p95_ms": 58.2,
+      "max_ms": 58.2
+    },
+    {
+      "call": "GET order_details",
+      "n": 1,
+      "median_ms": 61.0,
+      "p95_ms": 61.0,
+      "max_ms": 61.0
     },
     {
       "call": "GET order_invoices",
       "n": 2,
-      "median_ms": 71.2,
-      "p95_ms": 80.0,
-      "max_ms": 80.0
+      "median_ms": 53.9,
+      "p95_ms": 54.8,
+      "max_ms": 54.8
+    },
+    {
+      "call": "GET order_payments",
+      "n": 1,
+      "median_ms": 52.3,
+      "p95_ms": 52.3,
+      "max_ms": 52.3
     },
     {
       "call": "GET orders",
       "n": 1,
-      "median_ms": 59.2,
-      "p95_ms": 59.2,
-      "max_ms": 59.2
+      "median_ms": 55.4,
+      "p95_ms": 55.4,
+      "max_ms": 55.4
     },
     {
       "call": "GET orders/{id}",
-      "n": 11,
-      "median_ms": 51.0,
-      "p95_ms": 61.7,
-      "max_ms": 61.7
+      "n": 15,
+      "median_ms": 50.0,
+      "p95_ms": 65.1,
+      "max_ms": 65.1
     },
     {
       "call": "GET room_types",
       "n": 9,
-      "median_ms": 44.9,
-      "p95_ms": 65.7,
-      "max_ms": 65.7
+      "median_ms": 53.1,
+      "p95_ms": 60.2,
+      "max_ms": 60.2
     },
     {
       "call": "GET room_types/{id}",
       "n": 1,
-      "median_ms": 74.5,
-      "p95_ms": 74.5,
-      "max_ms": 74.5
+      "median_ms": 64.6,
+      "p95_ms": 64.6,
+      "max_ms": 64.6
     },
     {
       "call": "GET tax_rule_groups",
       "n": 1,
-      "median_ms": 55.5,
-      "p95_ms": 55.5,
-      "max_ms": 55.5
+      "median_ms": 50.5,
+      "p95_ms": 50.5,
+      "max_ms": 50.5
     },
     {
       "call": "GET tax_rule_groups/{id}",
       "n": 1,
-      "median_ms": 67.4,
-      "p95_ms": 67.4,
-      "max_ms": 67.4
+      "median_ms": 62.8,
+      "p95_ms": 62.8,
+      "max_ms": 62.8
     },
     {
       "call": "GET tax_rules",
       "n": 1,
-      "median_ms": 67.8,
-      "p95_ms": 67.8,
-      "max_ms": 67.8
+      "median_ms": 54.5,
+      "p95_ms": 54.5,
+      "max_ms": 54.5
     },
     {
       "call": "GET taxes/{id}",
       "n": 2,
-      "median_ms": 62.2,
-      "p95_ms": 63.4,
-      "max_ms": 63.4
+      "median_ms": 52.1,
+      "p95_ms": 55.4,
+      "max_ms": 55.4
     },
     {
       "call": "POST bookings",
-      "n": 3,
-      "median_ms": 250.0,
-      "p95_ms": 250.2,
-      "max_ms": 250.2
+      "n": 6,
+      "median_ms": 236.8,
+      "p95_ms": 254.7,
+      "max_ms": 254.7
+    },
+    {
+      "call": "POST configurations",
+      "n": 1,
+      "median_ms": 50.7,
+      "p95_ms": 50.7,
+      "max_ms": 50.7
     },
     {
       "call": "POST hotel_ari",
-      "n": 13,
-      "median_ms": 79.2,
-      "p95_ms": 109.2,
-      "max_ms": 109.2
+      "n": 16,
+      "median_ms": 79.7,
+      "p95_ms": 141.9,
+      "max_ms": 141.9
+    },
+    {
+      "call": "POST hotel_refund_rules",
+      "n": 1,
+      "median_ms": 58.9,
+      "p95_ms": 58.9,
+      "max_ms": 58.9
+    },
+    {
+      "call": "POST order_slip",
+      "n": 1,
+      "median_ms": 65.2,
+      "p95_ms": 65.2,
+      "max_ms": 65.2
     },
     {
       "call": "PUT bookings/{id}",
       "n": 2,
-      "median_ms": 149.9,
-      "p95_ms": 204.2,
-      "max_ms": 204.2
+      "median_ms": 170.3,
+      "p95_ms": 226.1,
+      "max_ms": 226.1
+    },
+    {
+      "call": "PUT hotels/{id}",
+      "n": 1,
+      "median_ms": 179.8,
+      "p95_ms": 179.8,
+      "max_ms": 179.8
     }
   ],
   "overall": {
-    "calls": 90,
-    "median_ms": 62.5,
-    "max_ms": 250.2
+    "calls": 108,
+    "median_ms": 60.0,
+    "max_ms": 254.7
   },
   "note": "Single container on the same VM (no network latency); Kelly should budget extra for WAN + TLS."
 }
