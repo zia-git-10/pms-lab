@@ -9,6 +9,9 @@ Suite in 2027 (date-changed / tax-override, then cancelled and released), an
 extra refund rule, and PS_SHOP_DETAILS (fake GSTIN text). From Sept 2027, Deluxe
 probe bookings for the invoice email (8d) and refund records (7b, 7c), all
 cancelled afterwards. Guest emails go to lab/mailcatcher.py (lab/mail/).
+2c adds and then deletes a price rule on a Deluxe night in March 2027; 4b books a
+probe guest (probe.phone@example.com) on Club rooms from Oct 2027; 6d books a
+Junior Suite from Nov 2027 with a unique `source` key. All are cancelled.
 """
 import datetime as dt
 import io
@@ -20,7 +23,7 @@ import time
 from collections import defaultdict
 from zoneinfo import ZoneInfo
 
-from qlo import LAB, Api, ApiError, kelly_adapter, lang_value
+from qlo import LAB, Api, ApiError, kelly_adapter, lang_value, to_xml
 
 api = Api()
 kelly = kelly_adapter()   # kelly/qloapps_adapter.py
@@ -221,6 +224,48 @@ def _(ev):
     return "PASS" if a["total_available_rooms"] == 0 and a["total_booked_rooms"] == 3 else "FAIL"
 
 
+@check("2c", "14-day availability and per-night rates in one call (date_wise_breakdown, seasonal rate)")
+def _(ev):
+    dlx = RT["Deluxe Room"]
+    start, special = dt.date(2027, 3, 1), dt.date(2027, 3, 6)
+    end = start + dt.timedelta(days=14)
+    # a lab price rule: fixed INR 15000 on one night (needs customer groups, or it never applies: defect 21)
+    fp = api.request("POST", "feature_prices", data=to_xml("feature_price", {
+        "id_product": dlx, "impact_way": 3, "impact_type": 2, "impact_value": 15000, "active": 1,
+        "feature_price_name": {"lang": {1: "lab: special night", 2: "lab: special night"}},
+        "associations": {"groups": {"_item": "group", "items": [{"id": 1}, {"id": 2}, {"id": 3}]},
+                         "restrictions": {"_item": "price_rule", "items": [{
+                             "date_from": special.isoformat(), "date_to": special.isoformat(), "date_selection_type": 1,
+                             "is_special_days_exists": 0, "special_days": ""}]}}}))["feature_price"]
+    try:
+        x = ('<?xml version="1.0" encoding="UTF-8"?><prestashop><hotel_ari>'
+             f"<id_hotel>{HOTEL}</id_hotel><date_from>{start}</date_from><date_to>{end}</date_to>"
+             "<get_available_rooms>1</get_available_rooms><date_wise_breakdown>1</date_wise_breakdown>"
+             "</hotel_ari></prestashop>")
+        t0 = time.perf_counter()
+        r = api.request("POST", "hotel_ari", data=x)
+        ms = (time.perf_counter() - t0) * 1000
+        nights = r["hotel_aris"]
+        dl = {n["date_from"]: next(t for t in n["room_types"] if int(t["id_room_type"]) == dlx) for n in nights}
+        ev["call"] = {"ms": round(ms, 1), "bytes": len(json.dumps(r)), "nights": len(nights),
+                      "room_types_per_night": len(nights[0]["room_types"])}
+        ev["deluxe_per_night_with_tax"] = {d: t["total_price_with_tax"] for d, t in dl.items()}
+        ev["deluxe_free_rooms_per_night"] = {d: len(t["rooms"].get("available") or {}) for d, t in dl.items()}
+        whole = api.request("POST", "hotel_ari", data=x.replace("<date_wise_breakdown>1</date_wise_breakdown>", "")
+                            .replace("<get_available_rooms>", f"<id_room_type>{dlx}</id_room_type><get_available_rooms>"))
+        ev["deluxe_whole_range_total_with_tax"] = whole["hotel_ari"]["room_types"][0]["total_price_with_tax"]
+        expected_total = round(11210 * 13 + 15000 * 1.18)
+        ev["expected_total_with_tax"] = expected_total
+        ev["note"] = ("without date_wise_breakdown, hotel_ari returns one total and counts a room as available "
+                      "only if it is free on every night of the range")
+        ok = (len(nights) == 14 and dl[special.isoformat()]["total_price_with_tax"] == round(15000 * 1.18)
+              and dl[start.isoformat()]["total_price_with_tax"] == 11210
+              and round(ev["deluxe_whole_range_total_with_tax"]) == expected_total)
+        return "PASS" if ok else "FAIL"
+    finally:
+        api.request("DELETE", f"feature_prices/{fp['id']}")
+
+
 @check("3", "Prices include 18% GST correctly")
 def _(ev):
     ok = True
@@ -270,6 +315,79 @@ def _(ev):
     ev["expected_seeded_ids_guest_one"] = expected
     ev["owners_of_hits"] = sorted(owners)
     return "PASS" if ok else "FAIL"
+
+
+def phone_pattern(caller):
+    """Caller ID -> LIKE pattern on the last 10 digits, any separators in between."""
+    d = "".join(ch for ch in caller if ch.isdigit())[-10:]
+    return "%[" + "%".join(d) + "]"
+
+
+def bookings_by_phone(caller, today):
+    """Caller's upcoming, not-cancelled bookings: addresses (incl. deleted) -> customers -> bookings."""
+    a = api.get("addresses", display="[id_customer]", **{"filter[phone]": phone_pattern(caller)}).get("addresses", [])
+    ids = sorted({int(x["id_customer"]) for x in a})
+    if not ids:
+        return ids, []
+    b = api.get("bookings", display="full", **{"filter[id_customer]": "[" + "|".join(map(str, ids)) + "]",
+                                               "filter[checkout_date]": f">[{today}]", "filter[is_cancelled]": "[0]"})
+    return ids, [int(x["id"]) for x in b.get("bookings", [])]
+
+
+@check("4b", "Find the caller's bookings by phone number (caller-ID formats, number changes)")
+def _(ev):
+    rt = RT["Club Room"]
+    email = "probe.phone@example.com"
+    cust = api.get("customers", display="[id]", **{"filter[email]": f"[{email}]"}).get("customers", [])
+    first, second = "+91 98450-12345", "98450 67890"
+    def book_with(phone):
+        cd = {"firstname": "Probe", "lastname": "Phone", "email": email, "phone": phone}
+        found = api.get("customers", display="[id]", **{"filter[email]": f"[{email}]"}).get("customers", [])
+        if found:
+            cd["id_customer"] = found[0]["id"]
+        d = next(dt.date(2027, 10, 1) + dt.timedelta(days=i) for i in range(300)
+                 if ari_summary(ari((dt.date(2027, 10, 1) + dt.timedelta(days=i)).isoformat(),
+                                    (dt.date(2027, 10, 1) + dt.timedelta(days=i + 1)).isoformat(), rt))["Club Room"]["available"] >= 1)
+        body = booking_body({**CUST["two"], **cd, "id": cd.get("id_customer", 0)}, rt, d.isoformat(),
+                            (d + dt.timedelta(days=1)).isoformat(), {"remark": "probe:phone"})
+        if "id_customer" not in cd:
+            body["booking"]["associations"]["customer_detail"].pop("id_customer")
+        return int(api.post_json("bookings", body)["booking"]["id"])
+    b1 = book_with(first)      # guest gives a formatted number
+    b2 = book_with(second)     # same guest (same email), later booking with a new number
+    oid_cust = int(api.get(f"orders/{b2}")["order"]["id_customer"])
+    c = api.get(f"customers/{oid_cust}")["customer"]
+    ev["stored"] = {"customer_phone": c["phone"], "booking_1_phone_given": first, "booking_2_phone_given": second,
+                    "bookings_filter_phone": None}
+    try:
+        api.get("bookings", **{"filter[phone]": "[9845012345]"})
+    except ApiError as e:
+        ev["stored"]["bookings_filter_phone"] = f"HTTP {e.status} (no phone filter on bookings)"
+    lines = api.get("room_bookings", display="full", **{"filter[id_order]": f"[{b2}]"}).get("bookings", [])
+    ev["room_line_phone_is_hotel_phone"] = [l.get("phone") for l in lines]
+    today = dt.datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
+    results = {}
+    for caller in ("+919845012345", "09845012345", "+91 98450 67890", "+919999999999"):
+        t0 = time.perf_counter()
+        ids, bks = bookings_by_phone(caller, today)
+        results[caller] = {"customers": ids, "upcoming_bookings": bks, "ms": round((time.perf_counter() - t0) * 1000, 1)}
+    ev["lookup"] = results
+    ev["customers_filter_old_number"] = api.get("customers", display="[id]", **{"filter[phone]": phone_pattern(first)}).get("customers", [])
+    ev["how"] = ("addresses?filter[phone]=%[9%8%4%...] (last 10 digits, any separators, deleted addresses included) "
+                 "-> id_customer -> bookings?filter[id_customer]=[a|b]&filter[checkout_date]=>[today]&filter[is_cancelled]=[0]")
+    current_ok = (oid_cust in results["+91 98450 67890"]["customers"]
+                  and {b1, b2} <= set(results["+91 98450 67890"]["upcoming_bookings"])
+                  and not results["+919999999999"]["customers"])
+    old_ok = oid_cust in results["+919845012345"]["customers"] and oid_cust in results["09845012345"]["customers"]
+    ev["finding"] = ("current number: found in every caller-ID format" if current_ok else "current number NOT found") + "; " + (
+        "earlier number: still found" if old_ok else
+        "earlier number: lost. A guest's first booking is not linked to their address, so a later booking with a "
+        "new number overwrites that address in place (from the second booking on, old addresses are kept as deleted "
+        "and still match)")
+    ev["first_order_address"] = api.get(f"orders/{b1}")["order"]["id_address_invoice"]
+    for o in (b1, b2):
+        kelly.cancel_booking(o)
+    return "PASS" if current_ok and old_ok else "PARTIAL" if current_ok else "FAIL"
 
 
 @check("5", "Booking creation time is readable (25-hour cancellation rule)")
@@ -385,6 +503,53 @@ def _(ev):
     ok = (r.order_state == OS["PS_OS_CANCELED"] and r.released_room_lines and a["available"] == 1
           and ev["is_cancelled"] and again.already_cancelled)
     ev["how"] = "kelly/qloapps_adapter.py QloAppsAdapter.cancel_booking(); tests: python3 -m pytest kelly"
+    return "PASS" if ok else "FAIL"
+
+
+@check("6d", "Idempotent booking create: unique key in `source`, survives a client timeout")
+def _(ev):
+    import uuid
+    import requests
+    from qlo import load_env
+    rt = RT["Junior Suite"]
+    d = next(dt.date(2027, 11, 1) + dt.timedelta(days=i) for i in range(300)
+             if ari_summary(ari((dt.date(2027, 11, 1) + dt.timedelta(days=i)).isoformat(),
+                                (dt.date(2027, 11, 1) + dt.timedelta(days=i + 1)).isoformat(), rt))["Junior Suite"]["available"] >= 1)
+    cin, cout = d.isoformat(), (d + dt.timedelta(days=1)).isoformat()
+    key = "kelly-voice:" + uuid.uuid4().hex
+    body = booking_body(CUST["two"], rt, cin, cout, {"remark": "probe:idempotency", "source": key})
+    lookup = lambda: [int(b["id"]) for b in api.get("bookings", display="[id]", **{"filter[source]": f"[{key}]"}).get("bookings", [])]
+    env = load_env()
+    s = requests.Session()
+    s.trust_env = False
+    s.auth = (env["QLO_KEY"], "")
+    t0 = time.perf_counter()
+    try:
+        s.post(env["QLO_URL"] + "/api/bookings", params={"output_format": "JSON"}, data=json.dumps(body),
+               headers={"Content-Type": "application/json"}, timeout=(3, 0.05))
+        ev["client"] = "POST answered within 50 ms (no timeout to simulate)"
+    except requests.exceptions.ReadTimeout:
+        ev["client"] = "POST timed out on the client after 50 ms (simulated); QloApps carried on"
+    found, polls = [], 0
+    while not found and time.perf_counter() - t0 < 8:
+        found = lookup()
+        polls += 1
+        if not found:
+            time.sleep(0.1)
+    ev["found_by_key"] = {"ids": found, "after_ms": round((time.perf_counter() - t0) * 1000), "polls": polls}
+    if not lookup():
+        api.post_json("bookings", body)
+        ev["retry"] = "POSTed again"
+    else:
+        ev["retry"] = "skipped: booking with this key already exists"
+    after = lookup()
+    ev["bookings_with_key"] = len(after)
+    ev["source_stored"] = api.get(f"orders/{after[0]}")["order"]["source"] if after else None
+    for o in after:
+        kelly.cancel_booking(o)
+    ev["source_after_cancel"] = api.get(f"orders/{after[0]}")["order"]["source"] if after else None
+    ev["channel_prefix_filter"] = "filter[source]=[kelly-voice:]% works for reporting by channel"
+    ok = len(after) == 1 and ev["source_stored"] == key and ev["source_after_cancel"] == key
     return "PASS" if ok else "FAIL"
 
 

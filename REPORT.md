@@ -50,12 +50,15 @@ and `booking_status` in the bookings list is wrong for cancelled bookings. Kelly
 | 1 | Room types + prices by exact name | **PASS** | `GET room_types?filter[name]=[Deluxe Room]` → 1 match, price 9500.00; all six correct, tax group 5 (CGST+SGST), max guests 2/3/3/3/4/4. `filter[name]=[Deluxe]` → 0 (exact match); `%[Suite]%` → the 3 suites |
 | 2a | Availability 10–12 Dec | **PASS** | `POST hotel_ari`: 14 rooms, 13 available, 1 booked (Deluxe 2 free / 1 booked by A; all other types fully free) |
 | 2b | Deluxe sold out 24 Dec | **PASS** | `hotel_ari` Deluxe 24→25 Dec: `total_available_rooms 0`, `total_booked_rooms 3` (rooms 301/302/303) |
+| 2c | 14-day availability + per-night rates | **PASS** | `hotel_ari` with `date_wise_breakdown=1`: one call returns 14 nights × 6 room types, each night with its price (excl./incl. GST) and free rooms. 324 ms, 25 KB. A lab price rule (₹15,000 on 6 Mar 2027) shows on that night only (₹17,700 with GST), and the 14-night total matches to the rupee (₹1,63,430). A booking across a special night is charged exactly what `hotel_ari` quoted. Without the breakdown, `hotel_ari` gives one total and counts a room as free only if it's free on **every** night |
 | 3 | Prices include 18% GST | **PASS** | `hotel_ari` `base_price_with_tax` = price × 1.18 for all 6 (e.g. 9500 → 11210, 125000 → 147500). All 7 bookings: tax / net = 18.000% (A: 19000 + 3420) |
 | 4 | Booking lookup by ID / customer | **PASS** | `GET bookings/1` ✓; `filter[id_customer]=[2]` → 1,3,5,7 ✓; `filter[customer]=guest1@example.com` → same ✓; `filter[reference]=[…]` ✓ |
+| 4b | Caller's bookings by phone | **PARTIAL** | No phone filter on `bookings` (HTTP 400). Route: `addresses?filter[phone]=%[9%8%4%5%0%6%7%8%9%0]` (last 10 digits, any separators) → `id_customer` → `bookings?filter[id_customer]=[…]&filter[checkout_date]=>[today]&filter[is_cancelled]=[0]`. 2 calls, about 40–120 ms. The guest's **current** number is found in every caller-ID format (`+91…`, `0…`, with spaces or dashes). An **earlier** number from the guest's first booking is lost (defect 20) |
 | 5 | Booking creation time readable | **PASS** | `booking_date` = `orders.date_add`, e.g. `2026-11-30 16:01:45`, local time of `PS_TIMEZONE=Asia/Kolkata`, **no UTC offset** |
 | 6a | Change dates via API | **PASS** | `PUT bookings/{id}` with new dates: Presidential 4→5 Jan became 5→7 Jan, net 125000 → 250000, old night freed, new nights booked |
 | 6b | Cancel via raw API | **PARTIAL** | After `booking_status=3`: order state 4 "Canceled" ✓, but `hotel_ari` still shows the room **booked** (0 available). The adapter then releases the room line → 1 available ✓ |
 | 6c | Cancel via Kelly adapter | **PASS** | `cancel_booking(id)` on a fresh Presidential booking: order state 4, room line released, `hotel_ari` 0 → 1 available, `is_cancelled` true, second call is a no-op. About 0.5 s (around 8 API calls, incl. verification) |
+| 6d | Idempotent booking create | **PASS** | QloApps has no idempotency key, but `source` (free text, 255 characters) is stored and filterable. With `source=kelly-voice:<uuid>`: the client gave up after 50 ms while QloApps carried on, a lookup with `filter[source]=[key]` found the booking after 255 ms (2 polls of about 20 ms), and the retry was skipped. One booking, and the key survives a cancel. `filter[source]=[kelly-voice:]%` still groups bookings by channel |
 | 7 | Refund rules read/set | **PARTIAL** | `GET/POST hotel_refund_rules` ✓, linking to the hotel with `PUT hotels/2` (association + `active_refund=1`) ✓. No refund-request endpoint (`order_returns` not in the API root); no hour-based rules |
 | 7b | Refund record (adapter `record_refund`) | **PASS** | Paid Deluxe probe, cancelled, then `record_refund(11210, gateway_ref=…)`: state 5 "Refunded", guest email "[Grandview Test] Refunded", payment `-11210.00` with the gateway ID, private note on the order; second call is a no-op. About 0.7 s. Not covered: `total_paid_real` stays 11210 and nothing appears in Order Refund Requests (`order_return` isn't in the API) |
 | 7c | Credit slip (GST credit note) via API | **FAIL** | `POST order_slip` → 201 with amount 11210, but the slip PDF shows the room and every total as **₹0.00** (defect 16) |
@@ -64,7 +67,7 @@ and `booking_status` in the bookings list is wrong for cancelled bookings. Kelly
 | 8c | Per-room tax override in `POST /bookings` | **FAIL** | `rooms[].id_tax_rules_group` → HTTP 500 `Undefined array key 3 (…WebserviceSpecificManagementBookings.php, line 1105)`, order saved anyway (defect 4) |
 | 8d | Invoice PDF emailed to guest (adapter `mark_paid`) | **PASS** | Unpaid Deluxe probe → `mark_paid()`: state 2, invoice #IN000004, email "Complete payment received" to the guest with `#IN000004.pdf` attached (CGST 9% / SGST 9% / GSTIN in the PDF). `resend_invoice()` sends it again with the same invoice number and no extra payment. About 0.7 s |
 | 9 | JSON output | **PASS** | `?output_format=JSON` and the `Io-Format: JSON` header both give `application/json` for every resource tested. JSON **input** only works on `bookings`; everything else, `hotel_ari` included, needs XML |
-| 10 | Response time | **PASS** | 113 calls in the checks run: median 60 ms, max 255 ms (table below; the adapter's own calls are timed per operation in 6c, 7b and 8d) |
+| 10 | Response time | **PASS** | 142 calls in the checks run: median 50 ms, max 898 ms (the max is the lab's own price-rule setup in 2c; Kelly's calls stay under 0.45 s). Table below; the adapter's own calls are timed per operation in 6c, 7b and 8d |
 
 ### Response times (checks run, same VM, no TLS/WAN)
 
@@ -205,6 +208,24 @@ Nothing else needed direct DB or admin UI access.
     img/logo_invoice.jpg): Connection refused`. The shop domain isn't reachable from inside the container
     while the invoice PDF is rendered. The state, invoice and email are all fine. This is a lab artifact,
     but it's another case of "verify, then decide".
+20. **Phone numbers:**
+    - **No phone filter on bookings.** `bookings?filter[phone]` → HTTP 400 `This filter does not exist`.
+    - **Stored as typed.** "+91 98450-12345" is saved with its spaces and dash, so an exact match on caller
+      ID fails. A LIKE pattern on the digits (`%[9%8%4%…]`) works, because the webservice passes `%` through.
+    - **The customer's phone is overwritten** by each booking's `customer_detail.phone`, and so is the
+      `customer_detail.phone` shown on the guest's **older** bookings.
+    - **Earlier numbers are partly kept.** From the second booking on, the order is linked to an address,
+      and a later number change soft-deletes that address (`deleted=1`), so the old number still matches.
+      A guest's **first** booking has no address linked (`id_address_invoice=0`), so the address is
+      updated in place and that first number is gone.
+    - **The room line's `phone` is the hotel's**, not the guest's.
+21. **A price rule (`feature_prices`) created without customer groups never applies.** `POST` answers 201,
+    but `hotel_ari` and bookings ignore it until `associations.groups` lists the groups (1 visitor,
+    2 guest, 3 customer). `impact_way`: 1 decrease, 2 increase, 3 fixed price; `impact_type`: 1 percent,
+    2 amount. Seasonal rates are normally set in the back office, so this matters only if something creates
+    them through the API.
+22. **No idempotency key on `POST /bookings`**, and `remark` can't be filtered. Use `source` as the key
+    (check 6d). QloApps doesn't enforce uniqueness, so the client must look up by key before retrying.
 
 ## Kelly adapter (`kelly/qloapps_adapter.py`)
 
@@ -298,4 +319,24 @@ and `aiosmtpd` (`lab/requirements.txt`), and starts `dockerd` itself if it isn't
   `PS_SHOP_DETAILS`. Check with the accountant whether an IGST rule is needed for some guests; the group
   applies to every booking.
 - Don't let Kelly (or anything else) edit room types through the API; see defect 14.
-- Re-test on a production-like host (TLS, remote DB) before committing to latency budgets.
+- Re-test on a production-like host (TLS, remote DB) before committing to latency budgets. Also measure
+  the phone lookup with a realistic number of addresses: its leading-wildcard LIKE can't use an index.
+
+### Answers for the P-series handoffs (scope change of 3 Dec 2026)
+
+- **P2/P3 call-start fetch:**
+  - Room types and 14-day availability with per-night rates: one `hotel_ari` call with
+    `date_wise_breakdown=1` (2c), about 0.3 s in the lab.
+  - The caller's bookings by phone: 2 calls (4b), about 0.1 s. Map `pms_hotel_id` to `id_hotel`, and
+    `pms_room_type_id` to `id_room_type` (QloApps product ID).
+- **P3 caveat:** the guest's latest number is reliable, but a number from their first booking may be
+  lost. When phone lookup finds nothing, Kelly should ask for the booking reference or the email. If
+  several customers share a number, return all and confirm by name.
+- **P4 writes:**
+  - Use a unique key per write in `source`, e.g. `kelly-voice:<uuid>`.
+  - On a timeout or a 500, look up by key, polling for up to the write limit, before retrying once.
+  - After a retry, look up again; if there are two, cancel the extra one.
+  - Re-check the price with `hotel_ari` just before booking; the booking is charged what it quoted (2c).
+  - Create bookings unpaid; then `mark_paid` when paid.
+- **P5:** cancel and refund records are in the adapter (6c, 7b). Date change works (6a) but isn't in the
+  adapter yet; send no prices, or QloApps reprices the booking.
