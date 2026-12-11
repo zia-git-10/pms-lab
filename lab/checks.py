@@ -6,7 +6,9 @@ timed. Results: lab/results/checks.json and lab/results/checks.md.
 
 Mutations (all on the lab instance only): probe bookings on the Presidential
 Suite in 2027 (date-changed / tax-override, then cancelled and released), an
-extra refund rule, and PS_SHOP_DETAILS (fake GSTIN text).
+extra refund rule, and PS_SHOP_DETAILS (fake GSTIN text). From Sept 2027, Deluxe
+probe bookings for the invoice email (8d) and refund records (7b, 7c), all
+cancelled afterwards. Guest emails go to lab/mailcatcher.py (lab/mail/).
 """
 import datetime as dt
 import io
@@ -121,6 +123,43 @@ OS = {c: int(api.get("configurations", display="full", **{"filter[name]": f"[{c}
       for c in ("PS_OS_CANCELED", "PS_OS_REFUND", "PS_OS_PAYMENT_ACCEPTED", "PS_OS_AWAITING_PAYMENT")}
 
 
+def probe_booking(rt_name, remark, paid=False, start=dt.date(2027, 9, 1)):
+    """One-night probe booking on the first free night from `start`."""
+    rt = RT[rt_name]
+    d = next(start + dt.timedelta(days=i) for i in range(0, 300)
+             if ari_summary(ari((start + dt.timedelta(days=i)).isoformat(),
+                                (start + dt.timedelta(days=i + 1)).isoformat(), rt))[rt_name]["available"] >= 1)
+    cin, cout = d.isoformat(), (d + dt.timedelta(days=1)).isoformat()
+    body = booking_body(CUST["two"], rt, cin, cout, {"remark": remark, "payment_status": 1 if paid else 3})
+    return int(api.post_json("bookings", body)["booking"]["id"]), cin, cout
+
+
+MAIL_DIR = LAB / "mail"
+
+
+def wait_for_mail(seen, timeout=15):
+    """New .eml files written by lab/mailcatcher.py since `seen` (parsed)."""
+    import email
+    from email import policy
+    end = time.time() + timeout
+    while time.time() < end:
+        new = sorted(set(MAIL_DIR.glob("*.eml")) - seen) if MAIL_DIR.exists() else []
+        if new:
+            return [email.message_from_bytes(f.read_bytes(), policy=policy.default) for f in new]
+        time.sleep(0.5)
+    return []
+
+
+def slip_text(id_slip):
+    """Render a credit slip PDF inside the container and extract text."""
+    import pypdf
+    subprocess.run(["docker", "cp", str(LAB / "php" / "slip_pdf.php"), f"{CONTAINER}:/tmp/slip_pdf.php"], check=True)
+    p = subprocess.run(["docker", "exec", "-u", "qloapps", CONTAINER, "php", "/tmp/slip_pdf.php", str(id_slip)],
+                       capture_output=True, check=True)
+    (LAB / "results" / f"credit_slip_{id_slip}.pdf").write_bytes(p.stdout)
+    return "\n".join(pg.extract_text() for pg in pypdf.PdfReader(io.BytesIO(p.stdout)).pages)
+
+
 def cleanup_probes():
     """Cancel + release any probe booking left by an earlier (interrupted) run, via the Kelly adapter."""
     n = 0
@@ -135,7 +174,7 @@ def cleanup_probes():
 
 
 print(f"probe bookings from earlier runs released: {cleanup_probes()}")
-for old_pdf in (LAB / "results").glob("invoice_order_*.pdf"):
+for old_pdf in [*(LAB / "results").glob("invoice_order_*.pdf"), *(LAB / "results").glob("credit_slip_*.pdf")]:
     old_pdf.unlink()
 CALLS_BEFORE_CHECKS = len(api.calls)
 
@@ -394,6 +433,56 @@ def _(ev):
     return "PARTIAL" if can_set else "FAIL"
 
 
+@check("7b", "Refund recorded in QloApps after a gateway refund (Kelly adapter record_refund)")
+def _(ev):
+    oid, cin, cout = probe_booking("Deluxe Room", "probe:refund-record", paid=True)
+    kelly.cancel_booking(oid)
+    o = api.get(f"orders/{oid}")["order"]
+    ev["probe"] = {"id": oid, "dates": [cin, cout], "total_paid_real": o["total_paid_real"]}
+    seen = set(MAIL_DIR.glob("*.eml")) if MAIL_DIR.exists() else set()
+    ref = f"rfnd_lab_{oid}"
+    t0 = time.perf_counter()
+    r = kelly.record_refund(oid, float(o["total_paid_real"]), gateway_ref=ref, reason="lab: cancelled within 25 h")
+    ev["record_refund"] = {"ms": round((time.perf_counter() - t0) * 1000, 1), "order_state": r.order_state,
+                           "note_added": r.note_added, "warnings": [w[:160] for w in r.warnings]}
+    pays = api.get("order_payments", display="full", **{"filter[order_reference]": f"[{o['reference']}]"})["order_payments"]
+    ev["payments"] = [{"amount": p["amount"], "method": p["payment_method"], "transaction_id": p["transaction_id"]} for p in pays]
+    mails = wait_for_mail(seen)
+    ev["guest_email"] = [m["Subject"] for m in mails]
+    ev["order_after"] = {k: api.get(f"orders/{oid}")["order"][k] for k in ("current_state", "total_paid_real")}
+    ev["second_call_already_recorded"] = kelly.record_refund(oid, float(o["total_paid_real"]), gateway_ref=ref, reason="retry").already_recorded
+    ev["not_covered"] = ("QloApps keeps total_paid_real unchanged and the refund is not in Order Refund Requests "
+                         "(order_return is not in the API); no credit slip (see 7c)")
+    ok = (r.order_state == OS["PS_OS_REFUND"] and any(p["transaction_id"] == ref and float(p["amount"]) < 0 for p in pays)
+          and r.note_added and ev["second_call_already_recorded"] and any("Refund" in s for s in ev["guest_email"]))
+    return "PASS" if ok else "FAIL"
+
+
+@check("7c", "Credit slip (GST credit note) created through the API")
+def _(ev):
+    oid, *_ = probe_booking("Deluxe Room", "probe:credit-slip", paid=True)
+    kelly.cancel_booking(oid)
+    o = api.get(f"orders/{oid}")["order"]
+    d = api.get("order_details", display="full", **{"filter[id_order]": f"[{oid}]"})["order_details"][0]
+    slip = api.post_xml("order_slip", "order_slip", {
+        "id_customer": o["id_customer"], "id_order": oid, "conversion_rate": 1,
+        "total_products_tax_excl": d["total_price_tax_excl"], "total_products_tax_incl": d["total_price_tax_incl"],
+        "total_shipping_tax_excl": 0, "total_shipping_tax_incl": 0, "amount": d["total_price_tax_incl"],
+        "shipping_cost": 0, "shipping_cost_amount": 0, "partial": 0, "order_slip_type": 0, "remark": "probe credit slip",
+        "associations": {"order_slip_details": {"_item": "order_slip_detail", "items": [{
+            "id_order_detail": d["id"], "product_quantity": d["product_quantity"],
+            "amount_tax_excl": d["total_price_tax_excl"], "amount_tax_incl": d["total_price_tax_incl"]}]}}})["order_slip"]
+    ev["order_slip"] = {"id": slip["id"], "amount": slip["amount"], "status": api.calls[-1]["status"]}
+    txt = slip_text(slip["id"])
+    ev["pdf_totals"] = [l for l in txt.splitlines() if re.search(r"Total|₹", l)][:6]
+    ev["why"] = ("the API's order_slip_detail writer never sets id_htl_booking (OrderSlip.php), and the slip PDF "
+                 "builds its room lines from that booking link, so a slip made through the API renders the room and "
+                 "totals as INR 0 although the stored amount is right")
+    amounts = re.findall(r"₹\s*([\d,]+\.\d\d)", txt)
+    nonzero = any(a.replace(",", "") not in ("0.00",) for a in amounts)
+    return "PASS" if nonzero else "FAIL"
+
+
 def tax_details(txt):
     sec = txt.split("Tax Details", 1)[-1].split("Total (Tax excl.)", 1)[0]
     return [l for l in sec.splitlines() if l.strip()]
@@ -470,6 +559,40 @@ def _(ev):
         ev["order_saved_anyway"] = {"id": ov[0]["id"], "price_details": api.get(f"bookings/{ov[0]['id']}")["booking"]["associations"]["price_details"]}
     cleanup_probes()
     return "PASS" if ev["response"] == "HTTP 200" else "FAIL"
+
+
+@check("8d", "Invoice PDF emailed to the guest (Kelly adapter mark_paid / resend_invoice)")
+def _(ev):
+    oid, cin, cout = probe_booking("Deluxe Room", "probe:invoice-mail")
+    seen = set(MAIL_DIR.glob("*.eml")) if MAIL_DIR.exists() else set()
+    ev["probe"] = {"id": oid, "dates": [cin, cout], "state_before": order_state(oid)}
+    t0 = time.perf_counter()
+    r = kelly.mark_paid(oid)
+    ev["mark_paid"] = {"ms": round((time.perf_counter() - t0) * 1000, 1), "order_state": r.order_state,
+                       "invoice_number": r.invoice_number, "warnings": [w[:200] for w in r.warnings]}
+    mails = wait_for_mail(seen)
+    def summary(m):
+        att = [p for p in m.walk() if p.get_filename()]
+        return {"to": str(m["To"]), "subject": m["Subject"],
+                "attachments": [(p.get_filename(), p.get_content_type(), len(p.get_payload(decode=True))) for p in att]}
+    ev["email"] = [summary(m) for m in mails]
+    pdf_ok = False
+    for m in mails:
+        for p in m.walk():
+            if p.get_content_type() == "application/pdf":
+                import pypdf
+                t = "\n".join(pg.extract_text() for pg in pypdf.PdfReader(io.BytesIO(p.get_payload(decode=True))).pages)
+                ev["pdf_has"] = {"CGST 9%": "CGST 9%" in t, "SGST 9%": "SGST 9%" in t, "GSTIN": bool(GSTIN_RE.search(t))}
+                pdf_ok = all(ev["pdf_has"].values())
+    seen = set(MAIL_DIR.glob("*.eml"))
+    again = kelly.resend_invoice(oid)
+    ev["resend_invoice"] = {"invoice_number": again.invoice_number, "emails": len(wait_for_mail(seen))}
+    ev["note"] = ("a booking created already paid (payment_status=1) gets no email; create it unpaid and call "
+                  "mark_paid(), or call resend_invoice(). The 500 in warnings is a lab artifact: the invoice logo URL "
+                  "(localhost:8080) is not reachable from inside the container")
+    kelly.cancel_booking(oid)
+    ok = r.order_state == OS["PS_OS_PAYMENT_ACCEPTED"] and r.invoice_number > 0 and pdf_ok and ev["resend_invoice"]["emails"] >= 1
+    return "PASS" if ok else "FAIL"
 
 
 @check("9", "JSON output and input")
